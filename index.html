@@ -1,0 +1,2635 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EasySeeker 文書檢索系統 v2.9.91 (Web)</title>
+<style>
+  :root {
+    --canvas-bg: #EEF3F9;
+    --surface-bg: #FFFFFF;
+    --toolbar-bg: #EEF3F9;
+    --list-header-bg: #E4ECF6;
+    --tab-strip-bg: #DEE7F2;
+    --tab-hover-bg: #E8EFF8;
+    --splitter-bg: #DCE5F0;
+    --border-subtle: #D6E0ED;
+    --border-default: #C4D1E2;
+    --border-strong: #94A3B8;
+    --text-primary: #0F172A;
+    --text-secondary: #334155;
+    --text-muted: #64748B;
+    --primary: #2563EB;
+    --primary-hover: #1D4ED8;
+    --primary-pressed: #1E40AF;
+    --primary-tint: #DBEAFE;
+    --primary-tint-hover: #BFDBFE;
+    --primary-text: #1D4ED8;
+    --btn-bg: #FFFFFF;
+    --btn-hover: #F1F5F9;
+    --btn-pressed: #E2E8F0;
+    --success: #15803D;
+    --success-hover: #166534;
+    --danger: #DC2626;
+    --danger-hover: #B91C1C;
+    --list-sel-bg: #DBEAFE;
+    --list-sel-fg: #1E3A8A;
+    --match-bg: #FFFF4D;
+    --match-cur-bg: #FFFF00;
+    --console-bg: #0F172A;
+    --console-fg: #E2E8F0;
+    --ui-font: "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    font-family: var(--ui-font); font-size: 13px;
+    color: var(--text-primary); background: var(--canvas-bg);
+    overflow: hidden; user-select: none;
+  }
+
+  /* App Shell */
+  #app { display: flex; flex-direction: column; width: 100%; height: 100%; }
+
+  /* Tab Strip */
+  .tab-strip {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    background: var(--tab-strip-bg);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 5px 10px 0 10px;
+    gap: 8px; flex-shrink: 0; min-height: 38px;
+  }
+  .tab-buttons { display: flex; align-items: flex-end; gap: 3px; flex-wrap: wrap; }
+  .tab-btn {
+    appearance: none; border: none; outline: none; cursor: pointer;
+    background: transparent; color: var(--text-secondary);
+    font-family: inherit; font-size: 13.5px; font-weight: 500;
+    padding: 7px 16px 7px 16px; border-radius: 6px 6px 0 0;
+    position: relative; transition: background 0.12s, color 0.12s;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { background: var(--tab-hover-bg); color: var(--text-primary); }
+  .tab-btn.active {
+    background: var(--toolbar-bg); color: var(--primary-text); font-weight: 700;
+    border: 1px solid var(--border-subtle); border-bottom: 1px solid var(--toolbar-bg);
+    margin-bottom: -1px;
+  }
+  .tab-btn.active::after {
+    content: ""; position: absolute; left: 8px; right: 8px; top: 0; height: 2.5px;
+    background: var(--primary); border-radius: 0 0 2px 2px;
+  }
+
+  .tab-strip-right {
+    display: flex; align-items: center; gap: 8px; padding-bottom: 5px; flex-wrap: wrap;
+  }
+  .db-badge {
+    font-size: 12px; color: var(--text-secondary); background: rgba(255,255,255,0.75);
+    border: 1px solid var(--border-default); border-radius: 999px;
+    padding: 3px 10px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .db-badge.loaded { color: var(--success); border-color: #BBF7D0; background: #F0FDF4; font-weight: 600; }
+
+  /* Buttons & Inputs */
+  .btn {
+    appearance: none; font-family: inherit; font-size: 12.5px; cursor: pointer;
+    border-radius: 5px; border: 1px solid var(--border-default);
+    background: var(--btn-bg); color: var(--text-primary);
+    padding: 4px 10px; height: 27px; display: inline-flex; align-items: center; justify-content: center;
+    gap: 4px; transition: background 0.12s, border-color 0.12s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: var(--btn-hover); border-color: var(--border-strong); }
+  .btn:active:not(:disabled) { background: var(--btn-pressed); }
+  .btn:disabled { background: #E2E8F0; color: #94A3B8; cursor: default; border-color: var(--border-subtle); }
+
+  .btn-primary {
+    background: var(--primary); color: #FFFFFF; border-color: var(--primary); font-weight: 700;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .btn-primary:active:not(:disabled) { background: var(--primary-pressed); }
+
+  .btn-success {
+    background: var(--success); color: #FFFFFF; border-color: var(--success); font-weight: 700;
+  }
+  .btn-success:hover:not(:disabled) { background: var(--success-hover); border-color: var(--success-hover); }
+
+  .btn-danger {
+    background: var(--danger); color: #FFFFFF; border-color: var(--danger); font-weight: 700;
+  }
+  .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+
+  .btn-icon { width: 26px; height: 25px; padding: 0; font-weight: 700; font-size: 13.5px; }
+
+  select, input[type="text"] {
+    font-family: inherit; font-size: 12.5px; color: var(--text-primary);
+    background: var(--surface-bg); border: 1px solid var(--border-default);
+    border-radius: 4px; height: 26px; padding: 2px 7px; outline: none;
+  }
+  select:focus, input[type="text"]:focus {
+    border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  }
+
+  /* Tab Pages */
+  .tab-panel { display: none; flex: 1; flex-direction: column; min-height: 0; background: var(--canvas-bg); }
+  .tab-panel.active { display: flex; }
+
+  /* Toolbar Rows */
+  .toolbar {
+    background: var(--toolbar-bg);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 6px 12px; flex-shrink: 0;
+  }
+  .toolbar-row {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  }
+  .lbl-sec { color: var(--text-secondary); font-size: 12.5px; white-space: nowrap; }
+  .lbl-title { color: var(--text-primary); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .lbl-muted { color: var(--text-muted); font-size: 12.5px; }
+  .lbl-accent { color: var(--primary-text); font-weight: 700; font-size: 12.5px; }
+
+  /* Search Status Row */
+  .search-status-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 5px; min-height: 20px;
+  }
+  .spinner {
+    width: 14px; height: 14px; border: 2px solid #CBD5E1; border-top-color: var(--primary);
+    border-radius: 50%; animation: spin 0.75s linear infinite; display: none; flex-shrink: 0;
+  }
+  .spinner.active { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Keyword Combo Box + Resize Grip */
+  .combo-wrap {
+    position: relative; display: inline-flex; align-items: center;
+  }
+  .combo-input {
+    height: 28px !important; font-size: 13.5px !important;
+    padding-right: 24px !important; border-radius: 4px !important;
+  }
+  .combo-drop-btn {
+    position: absolute; right: 2px; top: 2px; bottom: 2px; width: 22px;
+    border: none; background: transparent; color: var(--text-secondary);
+    cursor: pointer; border-radius: 3px; font-size: 10px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .combo-drop-btn:hover { background: var(--btn-hover); color: var(--text-primary); }
+  .combo-dropdown {
+    position: absolute; top: calc(100% + 2px); left: 0; min-width: 100%; width: max-content; max-width: 560px;
+    max-height: 320px; overflow-y: auto; background: var(--surface-bg);
+    border: 1px solid var(--border-strong); border-radius: 5px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14); z-index: 200; display: none;
+  }
+  .combo-dropdown.open { display: block; }
+  .combo-item {
+    padding: 6px 10px; cursor: pointer; font-size: 12.5px; color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .combo-item:hover { background: var(--primary-tint); color: var(--list-sel-fg); }
+  .combo-item.expand-more { color: var(--primary-text); font-weight: 600; border-top: 1px solid var(--border-subtle); background: #F8FAFC; }
+
+  .keyword-grip {
+    width: 10px; height: 28px; cursor: ew-resize; display: inline-flex;
+    align-items: center; justify-content: center; flex-shrink: 0; margin-right: 4px;
+  }
+  .keyword-grip-dots {
+    width: 6px; height: 14px;
+    background-image: radial-gradient(var(--border-strong) 1.2px, transparent 1.2px);
+    background-size: 3px 4px;
+  }
+  .keyword-grip:hover .keyword-grip-dots {
+    background-image: radial-gradient(var(--primary) 1.3px, transparent 1.3px);
+  }
+
+  /* Split Container */
+  .split-container {
+    flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .split-top {
+    display: flex; flex-direction: column; min-height: 120px; height: 40%; overflow: hidden;
+  }
+  .split-splitter {
+    height: 7px; background: var(--splitter-bg); cursor: ns-resize;
+    display: flex; align-items: center; justify-content: center;
+    border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+  .split-splitter:hover, .split-splitter.dragging { background: #CBD5E1; }
+  .splitter-grip {
+    width: 40px; height: 3px; border-radius: 2px; background: var(--border-strong);
+  }
+  .split-bottom {
+    flex: 1; display: flex; flex-direction: column; min-height: 180px; overflow: hidden;
+  }
+
+  /* Font Preset Buttons */
+  .preset-btn {
+    min-width: 44px; max-width: 124px; height: 24px; padding: 0 7px;
+    font-size: 12px; border: 1px solid var(--border-default); border-radius: 4px;
+    background: var(--btn-bg); color: var(--text-primary); cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .preset-btn:hover { background: var(--btn-hover); }
+  .preset-btn.empty { border-style: dashed; border-color: var(--border-strong); color: var(--text-muted); }
+  .preset-btn.active {
+    border: 1.5px solid var(--primary); background: var(--primary-tint);
+    color: var(--primary-text); font-weight: 700;
+  }
+
+  /* Custom Theme Color Dropdown */
+  .theme-select-wrap { position: relative; display: inline-block; }
+  .theme-select-btn {
+    height: 26px; min-width: 136px; padding: 0 8px; font-size: 12.5px;
+    background: var(--surface-bg); border: 1px solid var(--border-default); border-radius: 4px;
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+    cursor: pointer; color: var(--text-primary);
+  }
+  .theme-select-btn:hover { border-color: var(--border-strong); }
+  .theme-swatch {
+    width: 13px; height: 13px; border-radius: 3px; border: 1px solid rgba(15,23,42,0.22); flex-shrink: 0;
+  }
+  .theme-menu {
+    position: absolute; top: calc(100% + 2px); right: 0; min-width: 158px;
+    background: var(--surface-bg); border: 1px solid var(--border-strong);
+    border-radius: 5px; box-shadow: 0 8px 20px rgba(15,23,42,0.14);
+    z-index: 210; display: none; padding: 3px 0;
+  }
+  .theme-menu.open { display: block; }
+  .theme-menu-item {
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+    cursor: pointer; font-size: 12.5px; color: var(--text-primary);
+  }
+  .theme-menu-item:hover { background: var(--primary-tint); }
+  .theme-menu-item.active { font-weight: 700; background: #EFF6FF; color: var(--primary-text); }
+
+  /* Virtual Results Table */
+  .results-wrap {
+    flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+    background: var(--surface-bg);
+  }
+  .results-scroll {
+    flex: 1; overflow: auto; position: relative;
+  }
+  .results-table {
+    width: max-content; min-width: 100%; border-collapse: collapse; table-layout: fixed;
+  }
+  .results-thead {
+    position: sticky; top: 0; z-index: 10; background: var(--list-header-bg);
+  }
+  .results-th {
+    position: relative; text-align: left; font-weight: 700; font-size: 12.5px;
+    color: var(--text-primary); padding: 6px 10px;
+    border-bottom: 1px solid var(--border-default); border-right: 1px solid var(--border-subtle);
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: var(--list-header-bg);
+  }
+  .results-th:hover { background: #D7E3F3; }
+  .results-th.align-center { text-align: center; }
+  .results-th.drag-over { border-left: 3px solid var(--primary); }
+  .col-resizer {
+    position: absolute; right: 0; top: 0; bottom: 0; width: 6px;
+    cursor: col-resize; z-index: 2;
+  }
+  .col-resizer:hover { background: rgba(37, 99, 235, 0.25); }
+  .results-row { cursor: pointer; }
+  .results-row td {
+    padding: 4px 10px; border-bottom: 1px solid rgba(214, 224, 237, 0.55);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+  .results-row:hover td { background: rgba(37, 99, 235, 0.06); }
+  .results-row.selected td {
+    background: var(--list-sel-bg) !important; color: var(--list-sel-fg) !important; font-weight: 600;
+  }
+  .results-row td.align-center { text-align: center; }
+  .ext-badge {
+    font-weight: 700; font-size: 0.88em; padding: 1px 6px; border-radius: 4px;
+    background: rgba(15, 23, 42, 0.05); display: inline-block;
+  }
+
+  /* Match Info & Preview Pane */
+  .match-info-badge {
+    min-width: 112px; padding: 3px 8px; border-radius: 4px;
+    font-weight: 700; font-size: 12.5px; color: var(--primary-text);
+    background: rgba(255,255,255,0.65); border: 1px solid var(--border-subtle);
+    user-select: text; text-align: center;
+  }
+  .preview-pane {
+    flex: 1; overflow: auto; padding: 14px 20px; background: var(--surface-bg);
+    color: #1E293B; line-height: 1.68; white-space: pre-wrap; word-break: break-word;
+    user-select: text; outline: none; font-size: 15px;
+  }
+  .preview-empty {
+    color: var(--text-muted); font-size: 13.5px; text-align: center; padding: 48px 20px;
+  }
+  mark.es-match {
+    background: var(--match-bg); color: inherit; border-radius: 2px; padding: 0;
+  }
+  mark.es-match.current {
+    background: var(--match-cur-bg); outline: 2px solid #EA580C; box-shadow: 0 0 0 2px rgba(234,88,12,0.25);
+  }
+
+  /* Index Tab */
+  .drop-zone {
+    border: 2px dashed var(--border-strong); border-radius: 8px;
+    background: var(--surface-bg); padding: 14px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .drop-zone.dragover { border-color: var(--primary); background: var(--primary-tint); }
+  .progress-track {
+    width: 320px; max-width: 100%; height: 14px; background: #E2E8F0; border-radius: 999px; overflow: hidden;
+    border: 1px solid var(--border-default);
+  }
+  .progress-fill {
+    height: 100%; width: 0%; background: var(--success); transition: width 0.15s;
+  }
+  .tree-wrap {
+    flex: 1; overflow: auto; background: var(--surface-bg); padding: 10px 14px;
+    user-select: text;
+  }
+  .tree-node { line-height: 1.65; }
+  .tree-row {
+    display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 4px; cursor: pointer;
+  }
+  .tree-row:hover { background: #F1F5F9; }
+  .tree-row.selected { background: var(--primary-tint); color: var(--list-sel-fg); font-weight: 600; }
+  .tree-toggle {
+    width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; color: var(--text-muted); flex-shrink: 0;
+  }
+  .tree-children { padding-left: 20px; }
+
+  /* Format Tab Cards */
+  .cards-body { flex: 1; overflow: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px; }
+  .card {
+    background: var(--surface-bg); border: 1px solid var(--border-default); border-radius: 8px;
+    padding: 18px 22px; max-width: 820px; width: 100%;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+  }
+  .card h3 { margin: 0 0 14px 0; font-size: 14px; color: var(--text-primary); }
+  .chk-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13.5px; cursor: pointer;
+  }
+  .chk-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+
+  /* About & Debug Subtabs */
+  .subtab-strip {
+    display: flex; gap: 4px; background: var(--tab-strip-bg);
+    border-bottom: 1px solid var(--border-subtle); padding: 5px 12px 0 12px; flex-shrink: 0;
+  }
+  .subtab-panel { display: none; flex: 1; flex-direction: column; min-height: 0; }
+  .subtab-panel.active { display: flex; }
+  .about-header {
+    background: var(--toolbar-bg); border-bottom: 1px solid var(--border-subtle);
+    padding: 16px 20px; flex-shrink: 0;
+  }
+  .about-history {
+    flex: 1; overflow: auto; background: var(--surface-bg); padding: 16px 22px;
+    font-size: 13px; line-height: 1.68; white-space: pre-wrap; user-select: text;
+  }
+  .debug-console {
+    flex: 1; overflow: auto; background: var(--console-bg); color: var(--console-fg);
+    font-family: "Consolas", "Cascadia Mono", "Noto Sans Mono CJK TC", monospace;
+    font-size: 12.5px; line-height: 1.55; padding: 12px 16px; white-space: pre-wrap; user-select: text;
+  }
+  .debug-find-bar {
+    display: none; align-items: center; gap: 8px; padding: 6px 12px;
+    background: #F8FAFC; border-bottom: 1px solid var(--border-subtle);
+  }
+  .debug-find-bar.open { display: flex; }
+
+  /* Context Menu & Modal & Toast */
+  .ctx-menu {
+    position: fixed; z-index: 900; min-width: 190px; background: var(--surface-bg);
+    border: 1px solid var(--border-strong); border-radius: 6px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18); padding: 4px 0; display: none;
+  }
+  .ctx-menu.open { display: block; }
+  .ctx-item {
+    padding: 7px 14px; font-size: 12.5px; cursor: pointer; color: var(--text-primary);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ctx-item:hover:not(.disabled) { background: var(--primary-tint); color: var(--list-sel-fg); }
+  .ctx-item.disabled { color: #94A3B8; cursor: default; }
+  .ctx-sep { height: 1px; background: var(--border-subtle); margin: 4px 0; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.42);
+    display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--surface-bg); border: 1px solid var(--border-default);
+    border-radius: 8px; width: 100%; max-width: 440px; padding: 18px 20px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+  }
+  .modal-card h4 { margin: 0 0 10px 0; font-size: 15px; color: var(--text-primary); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; z-index: 1200;
+    background: #0F172A; color: #F8FAFC; padding: 9px 14px; border-radius: 6px;
+    font-size: 12.5px; box-shadow: 0 8px 22px rgba(15,23,42,0.25);
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+    transition: opacity 0.18s, transform 0.18s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .global-drop-overlay {
+    position: fixed; inset: 0; z-index: 1500;
+    background: rgba(37, 99, 235, 0.14); border: 3px dashed var(--primary);
+    display: none; align-items: center; justify-content: center; pointer-events: none;
+  }
+  .global-drop-overlay.active { display: flex; }
+  .global-drop-box {
+    background: rgba(255,255,255,0.96); padding: 20px 32px; border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(15,23,42,0.18); font-size: 16px; font-weight: 700; color: var(--primary-text);
+  }
+
+  @media (max-width: 820px) {
+    .tab-strip { padding: 4px 6px 0 6px; }
+    .tab-btn { padding: 6px 10px; font-size: 12.5px; }
+    .db-badge { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Main Tab Strip -->
+  <div class="tab-strip">
+    <div class="tab-buttons" role="tablist">
+      <button class="tab-btn active" data-tab="search" id="tabBtnSearch">搜尋預覽</button>
+      <button class="tab-btn" data-tab="index" id="tabBtnIndex">資料與索引</button>
+      <button class="tab-btn" data-tab="format" id="tabBtnFormat">格式設定</button>
+      <button class="tab-btn" data-tab="about" id="tabBtnAbout">版本日誌</button>
+    </div>
+    <div class="tab-strip-right">
+      <span class="db-badge" id="topDbBadge" title="目前載入之索引資料庫">尚未載入 .dat</span>
+      <button class="btn btn-primary" id="btnQuickLoadDat" title="直接載入本機 .dat 索引檔">📂 載入 .dat</button>
+      <input type="file" id="fileDatInput" accept=".dat" style="display:none">
+    </div>
+  </div>
+
+  <!-- Tab 1: 搜尋預覽 -->
+  <div class="tab-panel active" id="panelSearch">
+    <div class="toolbar">
+      <div class="search-status-row">
+        <span class="lbl-title">輸入搜尋文字</span>
+        <span class="spinner" id="searchSpinner"></span>
+        <span class="lbl-muted" id="lblSearchStatus">請輸入關鍵字後按「搜尋」（可拖曳 .dat 檔至視窗載入）</span>
+      </div>
+      <div class="toolbar-row">
+        <div class="combo-wrap" id="keywordComboWrap">
+          <input type="text" id="txtKeyword" class="combo-input" placeholder="輸入搜尋關鍵字（支援最近 50 筆紀錄）..." style="width:410px;" autocomplete="off">
+          <button type="button" class="combo-drop-btn" id="btnKeywordDrop" title="最近搜尋紀錄">▼</button>
+          <div class="combo-dropdown" id="keywordDropdown"></div>
+        </div>
+        <div class="keyword-grip" id="keywordGrip" title="左右拖曳可調整搜尋輸入框寬度（雙擊還原預設寬度）">
+          <div class="keyword-grip-dots"></div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnSearch" style="width:86px;height:28px;">搜尋</button>
+        <span class="lbl-sec" style="margin-left:6px;">清單字型:</span>
+        <select id="cmbListFontFamily" style="width:175px;"></select>
+        <select id="cmbListFontSize" style="width:56px;"></select>
+        <button type="button" class="btn btn-icon" id="btnListFontMinus" title="縮小清單字型 (同 Ctrl + 滑鼠滾輪向下)">−</button>
+        <button type="button" class="btn btn-icon" id="btnListFontPlus" title="放大清單字型 (同 Ctrl + 滑鼠滾輪向上)">+</button>
+      </div>
+    </div>
+
+    <div class="split-container" id="splitContainer">
+      <!-- Top: Results List -->
+      <div class="split-top" id="splitTop">
+        <div class="toolbar" style="padding:5px 12px;">
+          <div class="toolbar-row" style="justify-content:space-between;">
+            <div class="toolbar-row">
+              <span class="lbl-title" style="margin-right:14px;">結果清單</span>
+              <span class="lbl-sec">字型快選:</span>
+              <div id="listPresetGroup" class="toolbar-row" style="gap:4px;"></div>
+            </div>
+            <div class="toolbar-row">
+              <span class="lbl-sec">清單底色:</span>
+              <div class="theme-select-wrap" id="listThemeWrap"></div>
+            </div>
+          </div>
+        </div>
+        <div class="results-wrap" id="resultsWrap">
+          <div class="results-scroll" id="resultsScroll" tabindex="0">
+            <table class="results-table" id="resultsTable">
+              <thead class="results-thead" id="resultsThead"></thead>
+              <tbody id="resultsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Splitter -->
+      <div class="split-splitter" id="splitDivider" title="上下拖曳調整結果清單與預覽視窗比例">
+        <div class="splitter-grip"></div>
+      </div>
+
+      <!-- Bottom: Preview Pane -->
+      <div class="split-bottom" id="splitBottom">
+        <div class="toolbar" style="padding:5px 12px;">
+          <div class="toolbar-row" style="margin-bottom:5px;">
+            <button type="button" class="btn" id="btnPrevMatch" title="跳至上一處符合 (Shift+F3)">▲ 往上</button>
+            <button type="button" class="btn" id="btnNextMatch" title="跳至下一處符合 (F3)">▼ 往下</button>
+            <span class="lbl-sec" style="margin-left:4px;">預覽字型:</span>
+            <select id="cmbPreviewFontFamily" style="width:190px;"></select>
+            <select id="cmbPreviewFontSize" style="width:66px;"></select>
+            <button type="button" class="btn btn-icon" id="btnPreviewFontMinus" title="縮小預覽字型 (同 Ctrl + 滑鼠滾輪向下)">−</button>
+            <button type="button" class="btn btn-icon" id="btnPreviewFontPlus" title="放大預覽字型 (同 Ctrl + 滑鼠滾輪向上)">+</button>
+            <span class="lbl-sec" style="margin-left:4px;">編碼:</span>
+            <select id="cmbEncoding" style="width:155px;">
+              <option value="auto">自動偵測 (Auto)</option>
+              <option value="utf-8">UTF-8 (多語系預設)</option>
+              <option value="big5">繁體中文 (Big5)</option>
+              <option value="gbk">簡體中文 (GBK)</option>
+              <option value="shift_jis">日文 (Shift-JIS)</option>
+              <option value="euc-jp">日文 (EUC-JP)</option>
+              <option value="windows-1252">西文/歐文 (1252)</option>
+              <option value="utf-16le">Unicode (UTF-16)</option>
+            </select>
+          </div>
+          <div class="toolbar-row" style="justify-content:space-between;">
+            <div class="toolbar-row">
+              <div class="match-info-badge" id="lblMatchInfo">尚未選取檔案</div>
+              <span class="lbl-sec" style="margin-left:4px;">字型快選:</span>
+              <div id="previewPresetGroup" class="toolbar-row" style="gap:4px;"></div>
+            </div>
+            <div class="toolbar-row">
+              <span class="lbl-sec">預覽底色:</span>
+              <div class="theme-select-wrap" id="previewThemeWrap"></div>
+            </div>
+          </div>
+        </div>
+        <div class="preview-pane" id="previewPane" tabindex="0">
+          <div class="preview-empty">請於上方輸入關鍵字搜尋，或直接點選結果清單中的文件以檢視內容。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 2: 資料與索引 -->
+  <div class="tab-panel" id="panelIndex">
+    <div class="toolbar" style="padding:12px 14px;">
+      <div class="drop-zone" id="datDropZone">
+        <div>
+          <div class="lbl-title" style="margin-bottom:4px;">載入 EasySeeker 索引檔（.dat）</div>
+          <div class="lbl-muted">支援桌機版產生的 DOCIDX02 / DOCIDX01 格式。所有解析與全文檢索皆於瀏覽器本機記憶體執行，不會上傳您的資料。</div>
+        </div>
+        <div class="toolbar-row">
+          <button type="button" class="btn btn-success" id="btnChooseDat">選擇 .dat 檔案...</button>
+        </div>
+      </div>
+      <div class="toolbar-row" style="margin-top:10px; gap:12px;">
+        <div class="progress-track"><div class="progress-fill" id="datProgressFill"></div></div>
+        <span class="lbl-muted" id="lblIndexStatus">尚未載入索引檔（請點擊「選擇 .dat 檔案...」或將 .dat 檔拖曳至此視窗）</span>
+      </div>
+    </div>
+    <div class="toolbar" style="padding:7px 14px;">
+      <div class="toolbar-row" style="justify-content:space-between;">
+        <div class="toolbar-row" style="gap:14px;">
+          <span class="lbl-accent" id="lblScopeSummary">已選取搜尋範圍：0 份文件</span>
+          <span class="lbl-muted">（勾選／取消勾選下方資料夾即可即時篩選搜尋範圍，按右鍵可快速全選或單選目錄）</span>
+        </div>
+        <div class="toolbar-row">
+          <button type="button" class="btn" id="btnCheckAllFolders">☑ 全選目錄</button>
+          <button type="button" class="btn" id="btnUncheckAllFolders">☐ 取消全選</button>
+        </div>
+      </div>
+    </div>
+    <div class="toolbar" style="padding:6px 14px;">
+      <div class="toolbar-row">
+        <span class="lbl-sec">完整資料路徑:</span>
+        <input type="text" id="txtExplorerAddress" readonly style="flex:1; min-width:200px;" value="">
+      </div>
+    </div>
+    <div class="tree-wrap" id="folderTreeWrap"></div>
+  </div>
+
+  <!-- Tab 3: 格式設定 -->
+  <div class="tab-panel" id="panelFormat">
+    <div class="toolbar" style="padding:9px 14px;">
+      <div class="toolbar-row">
+        <span class="lbl-title" style="margin-right:8px;">勾選要納入搜尋的檔案格式：</span>
+        <button type="button" class="btn" id="btnCheckAllFmt">☑ 全選</button>
+        <button type="button" class="btn" id="btnUncheckAllFmt">☐ 取消全選</button>
+        <span class="lbl-accent" id="lblFormatSummary" style="margin-left:8px;">已勾選 5 / 5 類格式</span>
+      </div>
+    </div>
+    <div class="cards-body">
+      <div class="card">
+        <h3>檔案類型篩選</h3>
+        <label class="chk-row"><input type="checkbox" id="chkFmtPdf" checked> <span id="lblFmtPdf">PDF 文件 (.pdf)</span></label>
+        <label class="chk-row"><input type="checkbox" id="chkFmtWord" checked> <span id="lblFmtWord">Word 文件 (.docx, .doc)</span></label>
+        <label class="chk-row"><input type="checkbox" id="chkFmtPpt" checked> <span id="lblFmtPpt">PowerPoint 簡報 (.pptx, .ppt)</span></label>
+        <label class="chk-row"><input type="checkbox" id="chkFmtExcel" checked> <span id="lblFmtExcel">Excel 試算表 (.xlsx, .xls)</span></label>
+        <label class="chk-row"><input type="checkbox" id="chkFmtText" checked> <span id="lblFmtText">純文字與紀錄檔 (.txt, .csv, .md, .log, .xml, .json)</span></label>
+        <div class="lbl-muted" style="margin-top:8px;">提示：勾選狀態會自動儲存，在「搜尋預覽」搜尋時只會比對上方已勾選的檔案類型。</div>
+      </div>
+      <div class="card">
+        <h3>搜尋與預覽選項</h3>
+        <label class="chk-row"><input type="checkbox" id="chkIgnoreAccents"> <span>忽略西文重音 (á=a, ñ=n)</span></label>
+        <label class="chk-row" style="margin-bottom:0;"><input type="checkbox" id="chkMergeVerticalLines" checked> <span>合併直書斷行</span></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 4: 版本日誌 -->
+  <div class="tab-panel" id="panelAbout">
+    <div class="subtab-strip">
+      <button type="button" class="tab-btn active" id="subBtnAbout">版本資訊</button>
+      <button type="button" class="tab-btn" id="subBtnDebug">DEBUG 日誌</button>
+    </div>
+    <div class="subtab-panel active" id="subPanelAbout">
+      <div class="about-header">
+        <div style="font-size:18px;font-weight:700;color:var(--primary-text);margin-bottom:6px;">EasySeeker 多語系文書檢索系統  v2.9.91 (Web 版)</div>
+        <div style="font-weight:600;margin-bottom:4px;">作者：Cain Kuo (郭建明)  |  聯絡信箱：cain.kuo@gmail.com  |  授權：Proprietary (All Rights Reserved)</div>
+        <div class="lbl-sec" id="lblAboutMeta" style="margin-bottom:6px;">版次：v2.9.91 Web  |  資料來源：尚未載入</div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <span style="color:var(--success);font-weight:700;" id="lblRuntimeStats">正在讀取系統狀態...</span>
+          <button type="button" class="btn" id="btnTrimMem">立即最佳化快取</button>
+        </div>
+      </div>
+      <div class="about-history" id="aboutHistoryText"></div>
+    </div>
+    <div class="subtab-panel" id="subPanelDebug">
+      <div class="toolbar" style="padding:7px 12px;">
+        <div class="toolbar-row">
+          <label class="chk-row" style="margin:0 8px 0 0;font-size:12.5px;"><input type="checkbox" id="chkDebugMode" checked> <span>啟用除錯紀錄</span></label>
+          <button type="button" class="btn" id="btnDebugFind">搜尋日誌 (Ctrl+F)</button>
+          <button type="button" class="btn" id="btnDebugDump">輸出索引抽樣</button>
+          <button type="button" class="btn" id="btnDebugCopy">複製日誌</button>
+          <button type="button" class="btn" id="btnDebugClear">清空日誌</button>
+        </div>
+      </div>
+      <div class="debug-find-bar" id="debugFindBar">
+        <span class="lbl-sec">尋找:</span>
+        <input type="text" id="txtDebugFind" style="width:240px;" placeholder="輸入日誌關鍵字...">
+        <button type="button" class="btn" id="btnDebugFindPrev">▲ 上一筆</button>
+        <button type="button" class="btn" id="btnDebugFindNext">▼ 下一筆</button>
+        <span class="lbl-muted" id="lblDebugFindStatus"></span>
+        <button type="button" class="btn" id="btnDebugFindClose">✕</button>
+      </div>
+      <div class="debug-console" id="debugConsole"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Context Menu -->
+<div class="ctx-menu" id="ctxMenu"></div>
+
+<!-- Font Preset Picker Modal -->
+<div class="modal-backdrop" id="presetModal">
+  <div class="modal-card">
+    <h4 id="presetModalTitle">設定字型快選按鈕</h4>
+    <div class="lbl-muted" style="margin-bottom:10px;">選擇常用字型或輸入自訂字型名稱（留空並按清除可移除記憶）：</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <select id="cmbPresetPick" style="width:100%;height:30px;"></select>
+      <input type="text" id="txtPresetCustom" placeholder="或直接輸入字型名稱（如：標楷體、新細明體、Noto Serif TC）" style="width:100%;height:30px;">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="btnPresetClear">清除記憶</button>
+      <button type="button" class="btn" id="btnPresetCancel">取消</button>
+      <button type="button" class="btn btn-primary" id="btnPresetSave">套用並記憶</button>
+    </div>
+  </div>
+</div>
+
+<!-- Global Drag & Drop Overlay -->
+<div class="global-drop-overlay" id="globalDropOverlay">
+  <div class="global-drop-box">放開滑鼠以載入 .dat 索引資料庫</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  "use strict";
+
+  // =========================================================
+  // Constants & Reading Themes (v2.9.91)
+  // =========================================================
+  const READING_THEMES = [
+    { name: "預設模式", bg: "#FFFFFF", fg: "#1E293B" },
+    { name: "淺色牛皮紙", bg: "#F6EEDB", fg: "#3B2C1D" },
+    { name: "淺色木紋", bg: "#EDE0CC", fg: "#3D291A" },
+    { name: "淡灰", bg: "#ECEFF3", fg: "#1F2937" },
+    { name: "淺色亞麻", bg: "#F7F4ED", fg: "#2C2A26" },
+    { name: "淺色青瓷", bg: "#E2EFE9", fg: "#19372F" },
+    { name: "護眼豆沙綠", bg: "#E3EFE1", fg: "#1E3523" },
+    { name: "柔和月光藍", bg: "#E9F0F8", fg: "#1A2B42" }
+  ];
+
+  const FONT_OPTIONS = [
+    "自動 (原檔字型 / 預設)",
+    "微軟正黑體",
+    "新細明體",
+    "標楷體",
+    "Noto Sans TC",
+    "Noto Serif TC",
+    "PingFang TC",
+    "MingLiU",
+    "DFKai-SB",
+    "PMingLiU",
+    "Consolas",
+    "Georgia",
+    "Segoe UI"
+  ];
+
+  const LIST_FONT_SIZES = ["8","9","10","11","12","13","14","15","16","17","18","19","20","22","24"];
+  const PREVIEW_FONT_SIZES = ["自動","8","9","10","11","12","13","14","15","16","17","18","19","20","22","24","26","28","30","32","36","40","44","48"];
+
+  const COLUMN_DEFS = {
+    name: { key: "name", label: "檔案名稱", align: "left", defaultWidth: 270 },
+    hits: { key: "hits", label: "符合次數", align: "center", defaultWidth: 88 },
+    type: { key: "type", label: "類型", align: "center", defaultWidth: 78 },
+    path: { key: "path", label: "完整路徑", align: "left", defaultWidth: 640 }
+  };
+
+  const SETTINGS_KEY = "easyseeker_web_settings_v2991";
+  const MAX_HISTORY = 50;
+  const MAX_CACHE_BYTES = 256 * 1024 * 1024; // 256 MB safe browser RAM cache
+
+  // =========================================================
+  // Application State
+  // =========================================================
+  const state = {
+    sourceName: "尚未載入",
+    datFile: null,
+    isSampleMode: false,
+    folders: [],
+    docs: [],
+    cacheBytes: 0,
+    excludedFolders: new Set(),
+    excludedFormats: new Set(),
+    selectedFolderPath: "",
+    searchResults: [],
+    selectedDocIndex: -1,
+    sortCol: "hits",
+    sortDir: "desc",
+    colOrder: ["name", "hits", "type", "path"],
+    colWidths: { name: 270, hits: 88, type: 78, path: 640 },
+    keywordHistory: [],
+    showAllHistory: false,
+    keywordBoxWidth: 410,
+    listFontFamily: "微軟正黑體",
+    listFontSize: 11,
+    listThemeIndex: 0,
+    listPresets: ["自動", "", "", "", ""],
+    previewFontFamily: "自動 (原檔字型 / 預設)",
+    previewFontSize: "自動",
+    previewThemeIndex: 0,
+    previewPresets: ["自動", "", "", "", ""],
+    encoding: "auto",
+    ignoreAccents: false,
+    mergeVerticalLines: true,
+    splitTopRatio: 0.40,
+    debugEnabled: true,
+    debugLogs: [],
+    currentMatches: [],
+    currentMatchIdx: -1,
+    currentKeyword: "",
+    searchGen: 0,
+    isSearching: false,
+    modalTarget: null // { forList: bool, index: number }
+  };
+
+  // =========================================================
+  // DOM References
+  // =========================================================
+  const $ = id => document.getElementById(id);
+  const el = {
+    topDbBadge: $("topDbBadge"),
+    fileDatInput: $("fileDatInput"),
+    txtKeyword: $("txtKeyword"),
+    btnKeywordDrop: $("btnKeywordDrop"),
+    keywordDropdown: $("keywordDropdown"),
+    keywordGrip: $("keywordGrip"),
+    btnSearch: $("btnSearch"),
+    searchSpinner: $("searchSpinner"),
+    lblSearchStatus: $("lblSearchStatus"),
+    cmbListFontFamily: $("cmbListFontFamily"),
+    cmbListFontSize: $("cmbListFontSize"),
+    btnListFontMinus: $("btnListFontMinus"),
+    btnListFontPlus: $("btnListFontPlus"),
+    listPresetGroup: $("listPresetGroup"),
+    listThemeWrap: $("listThemeWrap"),
+    splitContainer: $("splitContainer"),
+    splitTop: $("splitTop"),
+    splitDivider: $("splitDivider"),
+    resultsScroll: $("resultsScroll"),
+    resultsThead: $("resultsThead"),
+    resultsTbody: $("resultsTbody"),
+    btnPrevMatch: $("btnPrevMatch"),
+    btnNextMatch: $("btnNextMatch"),
+    cmbPreviewFontFamily: $("cmbPreviewFontFamily"),
+    cmbPreviewFontSize: $("cmbPreviewFontSize"),
+    btnPreviewFontMinus: $("btnPreviewFontMinus"),
+    btnPreviewFontPlus: $("btnPreviewFontPlus"),
+    cmbEncoding: $("cmbEncoding"),
+    lblMatchInfo: $("lblMatchInfo"),
+    previewPresetGroup: $("previewPresetGroup"),
+    previewThemeWrap: $("previewThemeWrap"),
+    previewPane: $("previewPane"),
+    datDropZone: $("datDropZone"),
+    datProgressFill: $("datProgressFill"),
+    lblIndexStatus: $("lblIndexStatus"),
+    lblScopeSummary: $("lblScopeSummary"),
+    txtExplorerAddress: $("txtExplorerAddress"),
+    folderTreeWrap: $("folderTreeWrap"),
+    lblFormatSummary: $("lblFormatSummary"),
+    chkFmtPdf: $("chkFmtPdf"),
+    chkFmtWord: $("chkFmtWord"),
+    chkFmtPpt: $("chkFmtPpt"),
+    chkFmtExcel: $("chkFmtExcel"),
+    chkFmtText: $("chkFmtText"),
+    lblFmtPdf: $("lblFmtPdf"),
+    lblFmtWord: $("lblFmtWord"),
+    lblFmtPpt: $("lblFmtPpt"),
+    lblFmtExcel: $("lblFmtExcel"),
+    lblFmtText: $("lblFmtText"),
+    chkIgnoreAccents: $("chkIgnoreAccents"),
+    chkMergeVerticalLines: $("chkMergeVerticalLines"),
+    lblAboutMeta: $("lblAboutMeta"),
+    lblRuntimeStats: $("lblRuntimeStats"),
+    aboutHistoryText: $("aboutHistoryText"),
+    chkDebugMode: $("chkDebugMode"),
+    debugConsole: $("debugConsole"),
+    debugFindBar: $("debugFindBar"),
+    txtDebugFind: $("txtDebugFind"),
+    lblDebugFindStatus: $("lblDebugFindStatus"),
+    ctxMenu: $("ctxMenu"),
+    presetModal: $("presetModal"),
+    presetModalTitle: $("presetModalTitle"),
+    cmbPresetPick: $("cmbPresetPick"),
+    txtPresetCustom: $("txtPresetCustom"),
+    globalDropOverlay: $("globalDropOverlay"),
+    toast: $("toast")
+  };
+
+  // =========================================================
+  // Utilities
+  // =========================================================
+  let toastTimer = null;
+  function showToast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove("show"), 2400);
+  }
+
+  function logDebug(tag, msg) {
+    if (!state.debugEnabled) return;
+    const now = new Date();
+    const ts = now.toTimeString().slice(0, 8);
+    state.debugLogs.push(`[${ts}] [${tag}] ${msg}`);
+    if (state.debugLogs.length > 1500) state.debugLogs.shift();
+    if ($("panelAbout").classList.contains("active") && $("subPanelDebug").classList.contains("active")) {
+      renderDebugConsole();
+    }
+  }
+
+  function renderDebugConsole() {
+    el.debugConsole.textContent = state.debugLogs.join("\n");
+    el.debugConsole.scrollTop = el.debugConsole.scrollHeight;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function copyTextToClipboard(text, okMsg) {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(okMsg || "已複製到剪貼簿")).catch(() => fallbackCopy(text, okMsg));
+    } else {
+      fallbackCopy(text, okMsg);
+    }
+  }
+
+  function fallbackCopy(text, okMsg) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      showToast(okMsg || "已複製到剪貼簿");
+    } catch (e) {
+      showToast("複製失敗，請手動選取複製");
+    }
+    document.body.removeChild(ta);
+  }
+
+  function removeDiacritics(str) {
+    if (!str) return "";
+    return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
+  }
+
+  function getFormatGroup(ext) {
+    const e = (ext || "").toLowerCase();
+    if (e === ".pdf") return "PDF";
+    if (e === ".docx" || e === ".doc") return "WORD";
+    if (e === ".pptx" || e === ".ppt") return "PPT";
+    if (e === ".xlsx" || e === ".xls") return "EXCEL";
+    return "TEXT";
+  }
+
+  function getExtBadgeColor(ext) {
+    const e = (ext || "").toUpperCase();
+    if (e === ".PDF") return "#B91C1C";
+    if (e === ".DOCX" || e === ".DOC") return "#1D4ED8";
+    if (e === ".PPTX" || e === ".PPT") return "#C2410C";
+    if (e === ".XLSX" || e === ".XLS") return "#15803D";
+    return "#334155";
+  }
+
+  function mapFontCss(name) {
+    if (!name || name === "自動 (原檔字型 / 預設)" || name === "自動") {
+      return '"Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", system-ui, sans-serif';
+    }
+    return `"${name.replace(/"/g, "")}", "Microsoft JhengHei UI", "Noto Sans TC", sans-serif`;
+  }
+
+  // =========================================================
+  // Settings Persistence (wrapped in try/catch)
+  // =========================================================
+  function saveSettings() {
+    try {
+      const data = {
+        colOrder: state.colOrder,
+        colWidths: state.colWidths,
+        keywordHistory: state.keywordHistory.slice(0, MAX_HISTORY),
+        keywordBoxWidth: state.keywordBoxWidth,
+        listFontFamily: state.listFontFamily,
+        listFontSize: state.listFontSize,
+        listThemeIndex: state.listThemeIndex,
+        listPresets: state.listPresets,
+        previewFontFamily: state.previewFontFamily,
+        previewFontSize: state.previewFontSize,
+        previewThemeIndex: state.previewThemeIndex,
+        previewPresets: state.previewPresets,
+        encoding: state.encoding,
+        ignoreAccents: state.ignoreAccents,
+        mergeVerticalLines: state.mergeVerticalLines,
+        excludedFormats: Array.from(state.excludedFormats),
+        splitTopRatio: state.splitTopRatio
+      };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
+    } catch (e) {
+      // Ignore storage errors in sandboxed iframes
+    }
+  }
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (Array.isArray(d.colOrder) && d.colOrder.length === 4) state.colOrder = d.colOrder;
+      if (d.colWidths) state.colWidths = Object.assign(state.colWidths, d.colWidths);
+      if (Array.isArray(d.keywordHistory)) state.keywordHistory = d.keywordHistory.slice(0, MAX_HISTORY);
+      if (typeof d.keywordBoxWidth === "number") state.keywordBoxWidth = Math.max(140, Math.min(900, d.keywordBoxWidth));
+      if (d.listFontFamily) state.listFontFamily = d.listFontFamily;
+      if (d.listFontSize) state.listFontSize = d.listFontSize;
+      if (typeof d.listThemeIndex === "number") state.listThemeIndex = d.listThemeIndex;
+      if (Array.isArray(d.listPresets) && d.listPresets.length === 5) state.listPresets = d.listPresets;
+      if (d.previewFontFamily) state.previewFontFamily = d.previewFontFamily;
+      if (d.previewFontSize) state.previewFontSize = d.previewFontSize;
+      if (typeof d.previewThemeIndex === "number") state.previewThemeIndex = d.previewThemeIndex;
+      if (Array.isArray(d.previewPresets) && d.previewPresets.length === 5) state.previewPresets = d.previewPresets;
+      if (d.encoding) state.encoding = d.encoding;
+      if (typeof d.ignoreAccents === "boolean") state.ignoreAccents = d.ignoreAccents;
+      if (typeof d.mergeVerticalLines === "boolean") state.mergeVerticalLines = d.mergeVerticalLines;
+      if (Array.isArray(d.excludedFormats)) state.excludedFormats = new Set(d.excludedFormats);
+      if (typeof d.splitTopRatio === "number") state.splitTopRatio = Math.max(0.18, Math.min(0.75, d.splitTopRatio));
+    } catch (e) {
+      // Ignore storage errors
+    }
+  }
+
+  // =========================================================
+  // Binary .dat Parser (C# BinaryReader DOCIDX02 / DOCIDX01)
+  // =========================================================
+  class BinaryCursor {
+    constructor(buffer) {
+      this.u8 = new Uint8Array(buffer);
+      this.dv = new DataView(buffer);
+      this.pos = 0;
+      this.utf8 = new TextDecoder("utf-8", { fatal: false });
+    }
+    read7BitInt() {
+      let count = 0, shift = 0, b = 0;
+      do {
+        if (this.pos >= this.u8.length) throw new Error("索引檔標頭不完整 (EOF)");
+        b = this.u8[this.pos++];
+        count |= (b & 0x7F) << shift;
+        shift += 7;
+      } while ((b & 0x80) !== 0 && shift < 35);
+      return count >>> 0;
+    }
+    readString() {
+      const len = this.read7BitInt();
+      if (len === 0) return "";
+      if (this.pos + len > this.u8.length) throw new Error("字串長度超出資料範圍");
+      const slice = this.u8.subarray(this.pos, this.pos + len);
+      this.pos += len;
+      return this.utf8.decode(slice);
+    }
+    readInt32() {
+      const v = this.dv.getInt32(this.pos, true);
+      this.pos += 4;
+      return v;
+    }
+    readInt64Number() {
+      const lo = this.dv.getUint32(this.pos, true);
+      const hi = this.dv.getInt32(this.pos + 4, true);
+      this.pos += 8;
+      return hi * 4294967296 + lo;
+    }
+    readDateTimeFromBinary() {
+      // Lower 62 bits are ticks (100ns since 0001-01-01)
+      const lo = BigInt(this.dv.getUint32(this.pos, true));
+      const hi = BigInt(this.dv.getUint32(this.pos + 4, true));
+      this.pos += 8;
+      const raw = (hi << 32n) | lo;
+      const ticks = raw & 0x3FFFFFFFFFFFFFFFn;
+      const unixEpochTicks = 621355968000000000n;
+      const ms = Number((ticks - unixEpochTicks) / 10000n);
+      if (!Number.isFinite(ms) || ms < -8640000000000000 || ms > 8640000000000000) return null;
+      return new Date(ms);
+    }
+  }
+
+  async function loadDatFile(file) {
+    if (!file) return;
+    const t0 = performance.now();
+    el.datProgressFill.style.width = "10%";
+    el.lblIndexStatus.textContent = `正在讀取 ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)...`;
+    el.lblSearchStatus.textContent = `正在載入 ${file.name}...`;
+    logDebug("DB-LOAD", `開始解析索引檔: ${file.name} (${file.size} bytes)`);
+
+    try {
+      // Read first up to 64 MB for header (or entire file if smaller)
+      const headerSliceSize = Math.min(file.size, 64 * 1024 * 1024);
+      const headerBuf = await file.slice(0, headerSliceSize).arrayBuffer();
+      const cur = new BinaryCursor(headerBuf);
+      const magic = cur.readString();
+
+      if (magic !== "DOCIDX02" && magic !== "DOCIDX01") {
+        throw new Error(`不支援的索引檔標頭「${magic}」（僅支援 DOCIDX02 / DOCIDX01）`);
+      }
+
+      const isLegacy = (magic === "DOCIDX01");
+      if (isLegacy && file.size > headerSliceSize) {
+        const fullBuf = await file.arrayBuffer();
+        return parseParsedCursor(new BinaryCursor(fullBuf), true, file, t0);
+      }
+
+      // If DOCIDX02 header happens to exceed 64MB, fallback to full buffer if feasible
+      let folderCount = cur.readInt32();
+      const folders = [];
+      for (let i = 0; i < folderCount; i++) {
+        folders.push({
+          folderPath: cur.readString(),
+          fileCount: cur.readInt32(),
+          indexedTime: cur.readDateTimeFromBinary()
+        });
+      }
+      const docCount = cur.readInt32();
+      const docs = new Array(docCount);
+      const pool = new Map();
+      const dedup = s => {
+        if (!s) return "";
+        const hit = pool.get(s);
+        if (hit !== undefined) return hit;
+        pool.set(s, s);
+        return s;
+      };
+
+      for (let i = 0; i < docCount; i++) {
+        // Ensure cursor has enough bytes if header > 64MB
+        if (cur.pos > headerBuf.byteLength - 4096 && headerSliceSize < file.size) {
+          const fullBuf = await file.arrayBuffer();
+          const fullCur = new BinaryCursor(fullBuf);
+          return parseParsedCursor(fullCur, isLegacy, file, t0);
+        }
+        const filePath = cur.readString();
+        const folderRoot = dedup(cur.readString());
+        const fileName = cur.readString();
+        const extension = dedup(cur.readString());
+        const lastModified = cur.readDateTimeFromBinary();
+        let contentOffset = 0, contentByteLength = 0, cachedText = null, rawBytes = null;
+        if (!isLegacy) {
+          contentOffset = cur.readInt64Number();
+          contentByteLength = cur.readInt32();
+        } else {
+          cachedText = cur.readString();
+        }
+        docs[i] = {
+          filePath, folderRoot, fileName, extension, lastModified,
+          contentOffset, contentByteLength, cachedText, rawBytes,
+          includedInScope: true
+        };
+      }
+
+      await finishDatLoad(folders, docs, file, t0);
+    } catch (err) {
+      el.datProgressFill.style.width = "0%";
+      el.lblIndexStatus.textContent = "載入失敗：" + err.message;
+      el.lblSearchStatus.textContent = "載入 .dat 失敗：" + err.message;
+      logDebug("DB-ERR", err.message);
+      showToast("載入 .dat 失敗：" + err.message);
+    }
+  }
+
+  async function parseParsedCursor(cur, isLegacy, file, t0) {
+    const magic = cur.readString();
+    const folderCount = cur.readInt32();
+    const folders = [];
+    for (let i = 0; i < folderCount; i++) {
+      folders.push({
+        folderPath: cur.readString(),
+        fileCount: cur.readInt32(),
+        indexedTime: cur.readDateTimeFromBinary()
+      });
+    }
+    const docCount = cur.readInt32();
+    const docs = new Array(docCount);
+    for (let i = 0; i < docCount; i++) {
+      const filePath = cur.readString();
+      const folderRoot = cur.readString();
+      const fileName = cur.readString();
+      const extension = cur.readString();
+      const lastModified = cur.readDateTimeFromBinary();
+      let contentOffset = 0, contentByteLength = 0, cachedText = null;
+      if (!isLegacy) {
+        contentOffset = cur.readInt64Number();
+        contentByteLength = cur.readInt32();
+      } else {
+        cachedText = cur.readString();
+      }
+      docs[i] = {
+        filePath, folderRoot, fileName, extension, lastModified,
+        contentOffset, contentByteLength, cachedText, rawBytes: null,
+        includedInScope: true
+      };
+    }
+    await finishDatLoad(folders, docs, file, t0);
+  }
+
+  async function finishDatLoad(folders, docs, file, t0) {
+    state.datFile = file;
+    state.isSampleMode = false;
+    state.sourceName = file.name;
+    state.folders = folders;
+    state.docs = docs;
+    state.cacheBytes = 0;
+    state.excludedFolders.clear();
+    state.searchResults = [];
+    state.selectedDocIndex = -1;
+
+    el.datProgressFill.style.width = "55%";
+    el.topDbBadge.textContent = `${file.name} (${docs.length.toLocaleString()} 檔)`;
+    el.topDbBadge.classList.add("loaded");
+
+    // Warmup in-memory cache for fast search
+    let cachedCount = 0;
+    const utf8 = new TextDecoder("utf-8", { fatal: false });
+    if (file.size <= MAX_CACHE_BYTES) {
+      const fullBuf = await file.arrayBuffer();
+      const u8 = new Uint8Array(fullBuf);
+      for (let i = 0; i < docs.length; i++) {
+        const d = docs[i];
+        if (d.cachedText !== null) { cachedCount++; continue; }
+        if (d.contentOffset > 0 && d.contentByteLength > 0 && d.contentOffset + d.contentByteLength <= u8.length) {
+          d.rawBytes = u8.slice(d.contentOffset, d.contentOffset + d.contentByteLength);
+          state.cacheBytes += d.rawBytes.length;
+          cachedCount++;
+        }
+      }
+    } else {
+      // Partial warmup up to MAX_CACHE_BYTES
+      for (let i = 0; i < docs.length; i++) {
+        const d = docs[i];
+        if (d.contentOffset > 0 && d.contentByteLength > 0 && state.cacheBytes + d.contentByteLength <= MAX_CACHE_BYTES) {
+          const slice = await file.slice(d.contentOffset, d.contentOffset + d.contentByteLength).arrayBuffer();
+          d.rawBytes = new Uint8Array(slice);
+          state.cacheBytes += d.rawBytes.length;
+          cachedCount++;
+        }
+      }
+    }
+
+    el.datProgressFill.style.width = "100%";
+    const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+    rebuildAfterDatasetChange();
+    const msg = `已載入 ${docs.length.toLocaleString()} 份索引文件（${folders.length} 個根目錄，耗時 ${elapsed} 秒）`;
+    el.lblIndexStatus.textContent = msg;
+    el.lblSearchStatus.textContent = `已載入 ${docs.length.toLocaleString()} 份索引文件，請輸入關鍵字搜尋`;
+    logDebug("DB-LOAD", `${msg}，快取 ${cachedCount} 份 (${(state.cacheBytes / (1024 * 1024)).toFixed(1)} MB)`);
+    showToast(`成功載入 ${file.name}（${docs.length.toLocaleString()} 份文件）`);
+  }
+
+  function initEmptyState() {
+    state.datFile = null;
+    state.isSampleMode = false;
+    state.sourceName = "尚未載入";
+    state.folders = [];
+    state.docs = [];
+    state.cacheBytes = 0;
+    state.excludedFolders.clear();
+    state.searchResults = [];
+    state.selectedDocIndex = -1;
+
+    el.topDbBadge.textContent = "尚未載入 .dat";
+    el.topDbBadge.classList.remove("loaded");
+    el.datProgressFill.style.width = "0%";
+    el.lblIndexStatus.textContent = "尚未載入索引檔（請點擊「選擇 .dat 檔案...」或將 .dat 檔拖曳至此視窗）";
+    el.lblSearchStatus.textContent = "尚未載入 .dat 索引檔，請點擊右上角「📂 載入 .dat」或將檔案拖曳至此視窗";
+
+    rebuildAfterDatasetChange();
+  }
+
+  function rebuildAfterDatasetChange() {
+    renderResultsTable();
+    resetPreviewEmpty();
+    buildFolderTree();
+    updateFormatCounts();
+    updateAboutRuntimeStats();
+  }
+
+  // =========================================================
+  // Document Content Decoding (with Encoding Selection)
+  // =========================================================
+  async function getDocText(doc, encodingMode) {
+    if (!doc) return "";
+    let bytes = doc.rawBytes;
+    if (!bytes && state.datFile && doc.contentOffset > 0 && doc.contentByteLength > 0) {
+      const ab = await state.datFile.slice(doc.contentOffset, doc.contentOffset + doc.contentByteLength).arrayBuffer();
+      bytes = new Uint8Array(ab);
+    }
+    if (!bytes) return doc.cachedText || "";
+
+    const mode = encodingMode || state.encoding || "auto";
+    if (mode === "auto" || mode === "utf-8") {
+      if (doc.cachedText && mode === "auto") return doc.cachedText;
+      const decoded = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+      if (mode === "auto" && doc.cachedText === null) doc.cachedText = decoded;
+      return decoded;
+    }
+    try {
+      return new TextDecoder(mode, { fatal: false }).decode(bytes);
+    } catch (e) {
+      return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    }
+  }
+
+  // =========================================================
+  // Folder Hierarchy Tree & Scope Filtering
+  // =========================================================
+  let treeRootNodes = [];
+  function buildFolderTree() {
+    const nodeMap = new Map();
+    const roots = [];
+
+    function getOrCreate(path, label, parentNode) {
+      const key = path.toLowerCase();
+      if (nodeMap.has(key)) return nodeMap.get(key);
+      const node = { path, label, count: 0, children: [], expanded: true, parent: parentNode };
+      nodeMap.set(key, node);
+      if (parentNode) parentNode.children.push(node);
+      else roots.push(node);
+      return node;
+    }
+
+    for (let i = 0; i < state.docs.length; i++) {
+      const d = state.docs[i];
+      const full = d.filePath || "";
+      const sep = full.includes("\\") ? "\\" : "/";
+      const parts = full.split(/[\\/]/).filter(Boolean);
+      if (parts.length <= 1) continue;
+      // Exclude filename at the end
+      const dirParts = parts.slice(0, parts.length - 1);
+      let acc = "";
+      let parent = null;
+      for (let p = 0; p < dirParts.length; p++) {
+        if (p === 0 && dirParts[0].endsWith(":")) {
+          acc = dirParts[0] + sep;
+        } else if (acc === "" || acc.endsWith(sep)) {
+          acc += dirParts[p];
+        } else {
+          acc += sep + dirParts[p];
+        }
+        const n = getOrCreate(acc, dirParts[p], parent);
+        n.count++;
+        parent = n;
+      }
+    }
+
+    treeRootNodes = roots;
+    renderFolderTree();
+    updateDocumentScope();
+  }
+
+  function renderFolderTree() {
+    el.folderTreeWrap.innerHTML = "";
+    if (treeRootNodes.length === 0) {
+      el.folderTreeWrap.innerHTML = '<div class="lbl-muted" style="padding:14px;">目前無資料夾階層資訊</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    treeRootNodes.forEach(node => frag.appendChild(createTreeNodeEl(node)));
+    el.folderTreeWrap.appendChild(frag);
+  }
+
+  function isPathExcluded(folderPath) {
+    const low = folderPath.toLowerCase();
+    for (const ex of state.excludedFolders) {
+      if (low === ex || low.startsWith(ex + "\\") || low.startsWith(ex + "/")) return true;
+    }
+    return false;
+  }
+
+  function createTreeNodeEl(node) {
+    const wrap = document.createElement("div");
+    wrap.className = "tree-node";
+
+    const row = document.createElement("div");
+    row.className = "tree-row" + (state.selectedFolderPath === node.path ? " selected" : "");
+
+    const toggle = document.createElement("span");
+    toggle.className = "tree-toggle";
+    toggle.textContent = node.children.length > 0 ? (node.expanded ? "▾" : "▸") : "•";
+    toggle.addEventListener("click", ev => {
+      ev.stopPropagation();
+      if (node.children.length > 0) {
+        node.expanded = !node.expanded;
+        renderFolderTree();
+      }
+    });
+
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.checked = !isPathExcluded(node.path);
+    chk.style.accentColor = "#2563EB";
+    chk.addEventListener("change", () => {
+      setFolderCheckedRecursive(node, chk.checked);
+      updateDocumentScope();
+      renderFolderTree();
+    });
+
+    const label = document.createElement("span");
+    label.textContent = `📁 ${node.label} (${node.count.toLocaleString()})`;
+
+    row.appendChild(toggle);
+    row.appendChild(chk);
+    row.appendChild(label);
+
+    row.addEventListener("click", () => {
+      state.selectedFolderPath = node.path;
+      el.txtExplorerAddress.value = node.path;
+      renderFolderTree();
+    });
+
+    row.addEventListener("contextmenu", ev => {
+      ev.preventDefault();
+      state.selectedFolderPath = node.path;
+      el.txtExplorerAddress.value = node.path;
+      renderFolderTree();
+      openContextMenu(ev.clientX, ev.clientY, [
+        { label: "僅搜尋此資料夾", action: () => { excludeAllFoldersExcept(node.path); } },
+        { label: "勾選此資料夾與子目錄", action: () => { setFolderCheckedRecursive(node, true); updateDocumentScope(); renderFolderTree(); } },
+        { label: "取消勾選此資料夾", action: () => { setFolderCheckedRecursive(node, false); updateDocumentScope(); renderFolderTree(); } },
+        { sep: true },
+        { label: "複製目錄路徑", action: () => copyTextToClipboard(node.path, "已複製目錄路徑") }
+      ]);
+    });
+
+    wrap.appendChild(row);
+    if (node.children.length > 0 && node.expanded) {
+      const chWrap = document.createElement("div");
+      chWrap.className = "tree-children";
+      node.children.forEach(ch => chWrap.appendChild(createTreeNodeEl(ch)));
+      wrap.appendChild(chWrap);
+    }
+    return wrap;
+  }
+
+  function setFolderCheckedRecursive(node, checked) {
+    const low = node.path.toLowerCase();
+    if (checked) {
+      // Remove this and any ancestor/descendant exclusions
+      for (const ex of Array.from(state.excludedFolders)) {
+        if (ex === low || ex.startsWith(low + "\\") || ex.startsWith(low + "/") || low.startsWith(ex + "\\") || low.startsWith(ex + "/")) {
+          state.excludedFolders.delete(ex);
+        }
+      }
+    } else {
+      state.excludedFolders.add(low);
+    }
+  }
+
+  function excludeAllFoldersExcept(targetPath) {
+    const targetLow = targetPath.toLowerCase();
+    state.excludedFolders.clear();
+    function walk(n) {
+      const low = n.path.toLowerCase();
+      if (low === targetLow) return;
+      if (targetLow.startsWith(low + "\\") || targetLow.startsWith(low + "/")) {
+        n.children.forEach(walk);
+      } else {
+        state.excludedFolders.add(low);
+      }
+    }
+    treeRootNodes.forEach(walk);
+    updateDocumentScope();
+    renderFolderTree();
+  }
+
+  function updateDocumentScope() {
+    let active = 0;
+    for (let i = 0; i < state.docs.length; i++) {
+      const d = state.docs[i];
+      const p = (d.filePath || "").toLowerCase();
+      let excluded = false;
+      for (const ex of state.excludedFolders) {
+        if (p.startsWith(ex + "\\") || p.startsWith(ex + "/")) {
+          excluded = true;
+          break;
+        }
+      }
+      d.includedInScope = !excluded;
+      if (d.includedInScope) active++;
+    }
+    el.lblScopeSummary.textContent = `已選取搜尋範圍：${active.toLocaleString()} / ${state.docs.length.toLocaleString()} 份文件`;
+  }
+
+  // =========================================================
+  // Format Filtering
+  // =========================================================
+  function updateFormatCounts() {
+    let cPdf = 0, cWord = 0, cPpt = 0, cExcel = 0, cText = 0;
+    for (let i = 0; i < state.docs.length; i++) {
+      const g = getFormatGroup(state.docs[i].extension);
+      if (g === "PDF") cPdf++;
+      else if (g === "WORD") cWord++;
+      else if (g === "PPT") cPpt++;
+      else if (g === "EXCEL") cExcel++;
+      else cText++;
+    }
+    el.lblFmtPdf.textContent = `PDF 文件 (.pdf)   [索引庫共 ${cPdf.toLocaleString()} 份]`;
+    el.lblFmtWord.textContent = `Word 文件 (.docx, .doc)   [索引庫共 ${cWord.toLocaleString()} 份]`;
+    el.lblFmtPpt.textContent = `PowerPoint 簡報 (.pptx, .ppt)   [索引庫共 ${cPpt.toLocaleString()} 份]`;
+    el.lblFmtExcel.textContent = `Excel 試算表 (.xlsx, .xls)   [索引庫共 ${cExcel.toLocaleString()} 份]`;
+    el.lblFmtText.textContent = `純文字與紀錄檔 (.txt, .csv, .md, .log, .xml, .json)   [索引庫共 ${cText.toLocaleString()} 份]`;
+
+    const activeDocs =
+      (el.chkFmtPdf.checked ? cPdf : 0) +
+      (el.chkFmtWord.checked ? cWord : 0) +
+      (el.chkFmtPpt.checked ? cPpt : 0) +
+      (el.chkFmtExcel.checked ? cExcel : 0) +
+      (el.chkFmtText.checked ? cText : 0);
+
+    el.lblFormatSummary.textContent = `已勾選 ${5 - state.excludedFormats.size} / 5 類格式（涵蓋 ${activeDocs.toLocaleString()} 份文件）`;
+  }
+
+  function syncFormatsFromUI() {
+    state.excludedFormats.clear();
+    if (!el.chkFmtPdf.checked) state.excludedFormats.add("PDF");
+    if (!el.chkFmtWord.checked) state.excludedFormats.add("WORD");
+    if (!el.chkFmtPpt.checked) state.excludedFormats.add("PPT");
+    if (!el.chkFmtExcel.checked) state.excludedFormats.add("EXCEL");
+    if (!el.chkFmtText.checked) state.excludedFormats.add("TEXT");
+    updateFormatCounts();
+    saveSettings();
+  }
+
+  // =========================================================
+  // Search Engine (Case-Insensitive + Optional Accent Folding)
+  // =========================================================
+  function countOccurrences(haystack, needleLower, ignoreAccents) {
+    if (!haystack || !needleLower) return 0;
+    const src = ignoreAccents ? removeDiacritics(haystack).toLowerCase() : haystack.toLowerCase();
+    let count = 0, pos = 0;
+    const step = needleLower.length;
+    while ((pos = src.indexOf(needleLower, pos)) !== -1) {
+      count++;
+      pos += step;
+    }
+    return count;
+  }
+
+  async function performSearch() {
+    const keyword = el.txtKeyword.value.trim();
+    if (!keyword) {
+      showToast("請輸入要搜尋的字串");
+      el.txtKeyword.focus();
+      return;
+    }
+    if (state.docs.length === 0) {
+      showToast("尚未載入 .dat 索引檔，請先載入 .dat 檔案"); switchTab("index");
+      return;
+    }
+    if (state.excludedFormats.size >= 5) {
+      showToast("請在「格式設定」中至少勾選一種檔案格式");
+      switchTab("format");
+      return;
+    }
+
+    addKeywordHistory(keyword);
+    state.currentKeyword = keyword;
+    const gen = ++state.searchGen;
+    state.isSearching = true;
+    el.searchSpinner.classList.add("active");
+    el.lblSearchStatus.textContent = "正在搜尋中...";
+    el.lblMatchInfo.textContent = "搜尋中...";
+
+    const ignoreAccents = el.chkIgnoreAccents.checked;
+    const needleLower = (ignoreAccents ? removeDiacritics(keyword) : keyword).toLowerCase();
+
+    const targets = [];
+    for (let i = 0; i < state.docs.length; i++) {
+      const d = state.docs[i];
+      if (!d.includedInScope) continue;
+      if (state.excludedFormats.has(getFormatGroup(d.extension))) continue;
+      targets.push(d);
+    }
+
+    const t0 = performance.now();
+    const rows = [];
+    let totalHits = 0;
+    let scanned = 0;
+
+    // Chunked async scan so UI remains responsive
+    const CHUNK = 200;
+    for (let i = 0; i < targets.length; i += CHUNK) {
+      if (state.searchGen !== gen) return;
+      const end = Math.min(targets.length, i + CHUNK);
+      for (let j = i; j < end; j++) {
+        const doc = targets[j];
+        const text = await getDocText(doc, "auto");
+        scanned++;
+        const hits = countOccurrences(text, needleLower, ignoreAccents);
+        if (hits > 0) {
+          totalHits += hits;
+          rows.push({ doc, hits });
+        }
+      }
+      if (end < targets.length) {
+        el.lblSearchStatus.textContent = `正在搜尋中... (${end.toLocaleString()} / ${targets.length.toLocaleString()})`;
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+
+    if (state.searchGen !== gen) return;
+    state.isSearching = false;
+    el.searchSpinner.classList.remove("active");
+
+    state.searchResults = rows;
+    sortSearchResults();
+    renderResultsTable();
+
+    const secs = ((performance.now() - t0) / 1000).toFixed(2);
+    el.lblSearchStatus.textContent = `找到 ${rows.length.toLocaleString()} 個符合檔案（共 ${totalHits.toLocaleString()} 處符合，掃描 ${scanned.toLocaleString()} 檔，耗時 ${secs} 秒）`;
+    logDebug("SEARCH", `關鍵字「${keyword}」-> 掃描 ${scanned} 檔，符合 ${rows.length} 檔（${totalHits} 處），耗時 ${secs}s`);
+
+    if (rows.length > 0) {
+      selectResultRow(0);
+    } else {
+      state.selectedDocIndex = -1;
+      el.lblMatchInfo.textContent = "找不到符合內容";
+      el.previewPane.innerHTML = `<div class="preview-empty">在已選取的範圍中找不到包含「${escapeHtml(keyword)}」的文件。</div>`;
+    }
+  }
+
+  // =========================================================
+  // Results Table (Sort, Column Reorder, Column Resize)
+  // =========================================================
+  function sortSearchResults() {
+    const col = state.sortCol;
+    const mul = state.sortDir === "asc" ? 1 : -1;
+    state.searchResults.sort((a, b) => {
+      let cmp = 0;
+      if (col === "hits") cmp = a.hits - b.hits;
+      else if (col === "name") cmp = a.doc.fileName.localeCompare(b.doc.fileName, "zh-Hant");
+      else if (col === "type") cmp = a.doc.extension.localeCompare(b.doc.extension);
+      else cmp = a.doc.filePath.localeCompare(b.doc.filePath, "zh-Hant");
+      if (cmp === 0) cmp = b.hits - a.hits;
+      return cmp * mul;
+    });
+  }
+
+  let dragColKey = null;
+  function renderResultsTable() {
+    // Header
+    el.resultsThead.innerHTML = "";
+    const trHead = document.createElement("tr");
+    state.colOrder.forEach(key => {
+      const def = COLUMN_DEFS[key];
+      const th = document.createElement("th");
+      th.className = "results-th" + (def.align === "center" ? " align-center" : "");
+      th.style.width = (state.colWidths[key] || def.defaultWidth) + "px";
+      th.draggable = true;
+      const arrow = state.sortCol === key ? (state.sortDir === "asc" ? " ▲" : " ▼") : "";
+      th.textContent = def.label + arrow;
+
+      th.addEventListener("click", ev => {
+        if (ev.target.classList.contains("col-resizer")) return;
+        if (state.sortCol === key) {
+          state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+        } else {
+          state.sortCol = key;
+          state.sortDir = key === "hits" ? "desc" : "asc";
+        }
+        sortSearchResults();
+        renderResultsTable();
+      });
+
+      // Column reorder drag
+      th.addEventListener("dragstart", () => { dragColKey = key; });
+      th.addEventListener("dragover", ev => { ev.preventDefault(); th.classList.add("drag-over"); });
+      th.addEventListener("dragleave", () => { th.classList.remove("drag-over"); });
+      th.addEventListener("drop", ev => {
+        ev.preventDefault();
+        th.classList.remove("drag-over");
+        if (!dragColKey || dragColKey === key) return;
+        const fromIdx = state.colOrder.indexOf(dragColKey);
+        const toIdx = state.colOrder.indexOf(key);
+        if (fromIdx >= 0 && toIdx >= 0) {
+          state.colOrder.splice(fromIdx, 1);
+          state.colOrder.splice(toIdx, 0, dragColKey);
+          saveSettings();
+          renderResultsTable();
+        }
+        dragColKey = null;
+      });
+
+      // Column width resizer
+      const resizer = document.createElement("div");
+      resizer.className = "col-resizer";
+      resizer.addEventListener("mousedown", ev => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        const startX = ev.clientX;
+        const startW = state.colWidths[key] || def.defaultWidth;
+        const onMove = me => {
+          const nw = Math.max(55, Math.min(1400, startW + (me.clientX - startX)));
+          state.colWidths[key] = nw;
+          th.style.width = nw + "px";
+        };
+        const onUp = () => {
+          document.removeEventListener("mousemove", onMove);
+          document.removeEventListener("mouseup", onUp);
+          saveSettings();
+        };
+        document.addEventListener("mousemove", onMove);
+        document.addEventListener("mouseup", onUp);
+      });
+      th.appendChild(resizer);
+      trHead.appendChild(th);
+    });
+    el.resultsThead.appendChild(trHead);
+
+    // Body (render up to 2000 rows directly; fast for typical search results)
+    el.resultsTbody.innerHTML = "";
+    const theme = READING_THEMES[state.listThemeIndex] || READING_THEMES[0];
+    el.resultsScroll.style.background = theme.bg;
+    const frag = document.createDocumentFragment();
+    const limit = Math.min(state.searchResults.length, 3000);
+    for (let i = 0; i < limit; i++) {
+      const row = state.searchResults[i];
+      const tr = document.createElement("tr");
+      tr.className = "results-row" + (i === state.selectedDocIndex ? " selected" : "");
+      tr.style.fontFamily = mapFontCss(state.listFontFamily);
+      tr.style.fontSize = state.listFontSize + "pt";
+      tr.style.color = theme.fg;
+      if (i % 2 === 1 && state.listThemeIndex === 0) tr.style.background = "#F8FAFC";
+
+      state.colOrder.forEach(key => {
+        const td = document.createElement("td");
+        if (key === "name") {
+          td.textContent = row.doc.fileName;
+          td.title = row.doc.fileName;
+        } else if (key === "hits") {
+          td.className = "align-center";
+          td.textContent = row.hits.toLocaleString();
+        } else if (key === "type") {
+          td.className = "align-center";
+          const span = document.createElement("span");
+          span.className = "ext-badge";
+          span.textContent = (row.doc.extension || "").toUpperCase();
+          span.style.color = getExtBadgeColor(row.doc.extension);
+          td.appendChild(span);
+        } else {
+          td.textContent = row.doc.filePath;
+          td.title = row.doc.filePath;
+        }
+        tr.appendChild(td);
+      });
+
+      tr.addEventListener("click", () => selectResultRow(i));
+      tr.addEventListener("contextmenu", ev => {
+        ev.preventDefault();
+        selectResultRow(i);
+        openContextMenu(ev.clientX, ev.clientY, [
+          { label: "複製檔案名稱", action: () => copyTextToClipboard(row.doc.fileName, "已複製檔案名稱") },
+          { label: "複製完整路徑", action: () => copyTextToClipboard(row.doc.filePath, "已複製完整路徑") },
+          { sep: true },
+          { label: "複製文件全文", action: async () => copyTextToClipboard(await getDocText(row.doc, state.encoding), "已複製文件全文") }
+        ]);
+      });
+
+      frag.appendChild(tr);
+    }
+    el.resultsTbody.appendChild(frag);
+  }
+
+  function selectResultRow(idx) {
+    if (idx < 0 || idx >= state.searchResults.length) return;
+    const prev = el.resultsTbody.querySelector("tr.selected");
+    if (prev) prev.classList.remove("selected");
+    state.selectedDocIndex = idx;
+    const rows = el.resultsTbody.querySelectorAll("tr");
+    if (rows[idx]) {
+      rows[idx].classList.add("selected");
+      rows[idx].scrollIntoView({ block: "nearest" });
+    }
+    reloadPreview();
+  }
+
+  // =========================================================
+  // Preview Rendering + MergeBrokenVerticalLines (v2.9.91)
+  // =========================================================
+  function isCjkChar(c) {
+    if (!c) return false;
+    const code = c.charCodeAt(0);
+    return (code >= 0x4E00 && code <= 0x9FFF) ||
+           (code >= 0x3400 && code <= 0x4DBF) ||
+           (code >= 0xF900 && code <= 0xFAFF) ||
+           (code >= 0x3000 && code <= 0x303F);
+  }
+
+  function isHardParagraphEnd(c) {
+    return "。！？!?：；…".includes(c);
+  }
+
+  function isContinuationLeadingPunct(c) {
+    return "，、。！？；：」』】）〉》".includes(c);
+  }
+
+  function isListOrHeadingStart(trimmed) {
+    if (!trimmed) return true;
+    if (/^([●•■◆◇◎○★☆※#]|第[一二三四五六七八九十百千萬0-9]+[章篇節條項款]|[（(]?[0-9一二三四五六七八九十]+[、.．)）])/.test(trimmed)) return true;
+    return false;
+  }
+
+  function mergeBrokenVerticalLines(rawText) {
+    const lines = rawText.replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let acc = "";
+    let prevNonWs1 = ""; // second-to-last visible char
+    let prevNonWs2 = ""; // last visible char
+
+    function updatePrevTail(str) {
+      prevNonWs1 = ""; prevNonWs2 = "";
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (!/\s/.test(ch)) {
+          prevNonWs1 = prevNonWs2;
+          prevNonWs2 = ch;
+        }
+      }
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmed = line.trim();
+      if (trimmed === "") {
+        if (acc !== "") { out.push(acc); acc = ""; prevNonWs1 = ""; prevNonWs2 = ""; }
+        out.push("");
+        continue;
+      }
+
+      if (acc === "") {
+        acc = line;
+        updatePrevTail(acc);
+        continue;
+      }
+
+      const accTrim = acc.trimEnd();
+      const lastCh = accTrim.slice(-1);
+      const nextFirst = trimmed[0];
+
+      // v2.9.91 parallel quotation protection:
+      // If prev line ends with closing quote + comma/enumeration-comma/semicolon (e.g. 「…。」、 or 「…」，)
+      // and next line starts with opening quote（「/『）, do NOT merge!
+      const isParallelQuoteBoundary =
+        (prevNonWs1 === "」" || prevNonWs1 === "』") &&
+        (prevNonWs2 === "，" || prevNonWs2 === "、" || prevNonWs2 === "；") &&
+        (nextFirst === "「" || nextFirst === "『");
+
+      const shouldMerge =
+        !isParallelQuoteBoundary &&
+        !isListOrHeadingStart(trimmed) &&
+        (!isHardParagraphEnd(lastCh) || isContinuationLeadingPunct(nextFirst)) &&
+        (isCjkChar(lastCh) || isContinuationLeadingPunct(nextFirst) || isCjkChar(nextFirst));
+
+      if (shouldMerge) {
+        acc = accTrim + trimmed;
+        updatePrevTail(acc);
+      } else {
+        out.push(acc);
+        acc = line;
+        updatePrevTail(acc);
+      }
+    }
+    if (acc !== "") out.push(acc);
+    return out.join("\n");
+  }
+
+  function resetPreviewEmpty() {
+    el.lblMatchInfo.textContent = "尚未選取檔案";
+    el.previewPane.innerHTML = '<div class="preview-empty">請於上方輸入關鍵字搜尋，或直接點選結果清單中的文件以檢視內容。</div>';
+    state.currentMatches = [];
+    state.currentMatchIdx = -1;
+  }
+
+  async function reloadPreview() {
+    if (state.selectedDocIndex < 0 || state.selectedDocIndex >= state.searchResults.length) {
+      resetPreviewEmpty();
+      return;
+    }
+    const row = state.searchResults[state.selectedDocIndex];
+    let text = await getDocText(row.doc, state.encoding);
+    if (state.mergeVerticalLines) {
+      text = mergeBrokenVerticalLines(text);
+    }
+
+    const theme = READING_THEMES[state.previewThemeIndex] || READING_THEMES[0];
+    el.previewPane.style.background = theme.bg;
+    el.previewPane.style.color = theme.fg;
+    el.previewPane.style.fontFamily = mapFontCss(state.previewFontFamily);
+    const pt = state.previewFontSize === "自動" ? 11.5 : Number(state.previewFontSize) || 11.5;
+    el.previewPane.style.fontSize = pt + "pt";
+
+    const kw = state.currentKeyword;
+    const ignoreAccents = el.chkIgnoreAccents.checked;
+    if (!kw) {
+      el.previewPane.textContent = text;
+      state.currentMatches = [];
+      state.currentMatchIdx = -1;
+      el.lblMatchInfo.textContent = "預覽中";
+      return;
+    }
+
+    // Highlight matches preserving original ink color
+    const needleLower = (ignoreAccents ? removeDiacritics(kw) : kw).toLowerCase();
+    const ranges = [];
+    if (!ignoreAccents) {
+      const low = text.toLowerCase();
+      let pos = 0;
+      while ((pos = low.indexOf(needleLower, pos)) !== -1) {
+        ranges.push([pos, pos + kw.length]);
+        pos += kw.length;
+      }
+    } else {
+      // Map normalized char offsets back to original text
+      let normStr = "";
+      const mapIdx = [];
+      for (let i = 0; i < text.length; i++) {
+        const ch = removeDiacritics(text[i]).toLowerCase();
+        for (let k = 0; k < ch.length; k++) {
+          normStr += ch[k];
+          mapIdx.push(i);
+        }
+      }
+      let pos = 0;
+      while ((pos = normStr.indexOf(needleLower, pos)) !== -1) {
+        const startOrig = mapIdx[pos];
+        const endOrig = mapIdx[pos + needleLower.length - 1] + 1;
+        ranges.push([startOrig, endOrig]);
+        pos += needleLower.length;
+      }
+    }
+
+    let html = "";
+    let cursor = 0;
+    for (let i = 0; i < ranges.length; i++) {
+      const [s, e] = ranges[i];
+      if (s > cursor) html += escapeHtml(text.slice(cursor, s));
+      html += `<mark class="es-match" data-midx="${i}">${escapeHtml(text.slice(s, e))}</mark>`;
+      cursor = e;
+    }
+    if (cursor < text.length) html += escapeHtml(text.slice(cursor));
+
+    el.previewPane.innerHTML = html || '<div class="preview-empty">（文件無文字內容）</div>';
+    state.currentMatches = Array.from(el.previewPane.querySelectorAll("mark.es-match"));
+    if (state.currentMatches.length > 0) {
+      state.currentMatchIdx = 0;
+      focusCurrentMatch();
+    } else {
+      state.currentMatchIdx = -1;
+      el.lblMatchInfo.textContent = "第 0 / 0 處";
+    }
+  }
+
+  function focusCurrentMatch() {
+    const total = state.currentMatches.length;
+    if (total === 0) {
+      el.lblMatchInfo.textContent = "第 0 / 0 處";
+      return;
+    }
+    state.currentMatches.forEach(m => m.classList.remove("current"));
+    const cur = state.currentMatches[state.currentMatchIdx];
+    if (cur) {
+      cur.classList.add("current");
+      cur.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    el.lblMatchInfo.textContent = `第 ${state.currentMatchIdx + 1} / ${total} 處`;
+  }
+
+  function jumpMatch(delta) {
+    const total = state.currentMatches.length;
+    if (total === 0) return;
+    state.currentMatchIdx = (state.currentMatchIdx + delta + total) % total;
+    focusCurrentMatch();
+  }
+
+  // =========================================================
+  // Font Selectors, Presets & Theme Pickers
+  // =========================================================
+  function populateSelects() {
+    el.cmbListFontFamily.innerHTML = "";
+    el.cmbPreviewFontFamily.innerHTML = "";
+    el.cmbPresetPick.innerHTML = "";
+    FONT_OPTIONS.forEach((f, idx) => {
+      if (idx > 0) {
+        const o1 = new Option(f, f);
+        el.cmbListFontFamily.add(o1);
+        el.cmbPresetPick.add(new Option(f, f));
+      }
+      el.cmbPreviewFontFamily.add(new Option(f, f));
+    });
+    el.cmbListFontFamily.value = state.listFontFamily;
+    el.cmbPreviewFontFamily.value = state.previewFontFamily;
+
+    el.cmbListFontSize.innerHTML = "";
+    LIST_FONT_SIZES.forEach(s => el.cmbListFontSize.add(new Option(s, s)));
+    el.cmbListFontSize.value = String(state.listFontSize);
+
+    el.cmbPreviewFontSize.innerHTML = "";
+    PREVIEW_FONT_SIZES.forEach(s => el.cmbPreviewFontSize.add(new Option(s, s)));
+    el.cmbPreviewFontSize.value = String(state.previewFontSize);
+
+    el.cmbEncoding.value = state.encoding;
+    el.txtKeyword.style.width = state.keywordBoxWidth + "px";
+    el.chkIgnoreAccents.checked = state.ignoreAccents;
+    el.chkMergeVerticalLines.checked = state.mergeVerticalLines;
+
+    el.chkFmtPdf.checked = !state.excludedFormats.has("PDF");
+    el.chkFmtWord.checked = !state.excludedFormats.has("WORD");
+    el.chkFmtPpt.checked = !state.excludedFormats.has("PPT");
+    el.chkFmtExcel.checked = !state.excludedFormats.has("EXCEL");
+    el.chkFmtText.checked = !state.excludedFormats.has("TEXT");
+  }
+
+  function renderPresetGroup(forList) {
+    const container = forList ? el.listPresetGroup : el.previewPresetGroup;
+    const presets = forList ? state.listPresets : state.previewPresets;
+    const curFont = forList ? state.listFontFamily : state.previewFontFamily;
+    container.innerHTML = "";
+
+    for (let i = 0; i < 5; i++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const val = presets[i] || "";
+      const isAuto = i === 0;
+      const isEmpty = !isAuto && val === "";
+      const isActive = isAuto
+        ? (forList ? state.listFontFamily === "微軟正黑體" : state.previewFontFamily === "自動 (原檔字型 / 預設)")
+        : (val !== "" && curFont === val);
+
+      btn.className = "preset-btn" + (isEmpty ? " empty" : "") + (isActive ? " active" : "");
+      btn.textContent = isAuto ? "自動" : (isEmpty ? `預設${i}` : val);
+      btn.title = isAuto
+        ? "還原預設字型"
+        : (isEmpty ? "點擊設定記憶字型（Shift+點擊或右鍵可修改）" : `套用「${val}」（Shift+點擊或右鍵可修改）`);
+
+      btn.addEventListener("click", ev => {
+        if (isAuto) {
+          if (forList) {
+            state.listFontFamily = "微軟正黑體";
+            el.cmbListFontFamily.value = state.listFontFamily;
+            renderResultsTable();
+          } else {
+            state.previewFontFamily = "自動 (原檔字型 / 預設)";
+            el.cmbPreviewFontFamily.value = state.previewFontFamily;
+            reloadPreview();
+          }
+          renderPresetGroup(forList);
+          saveSettings();
+          return;
+        }
+        if (ev.shiftKey || isEmpty) {
+          openPresetModal(forList, i);
+        } else {
+          if (forList) {
+            state.listFontFamily = val;
+            ensureOption(el.cmbListFontFamily, val);
+            el.cmbListFontFamily.value = val;
+            renderResultsTable();
+          } else {
+            state.previewFontFamily = val;
+            ensureOption(el.cmbPreviewFontFamily, val);
+            el.cmbPreviewFontFamily.value = val;
+            reloadPreview();
+          }
+          renderPresetGroup(forList);
+          saveSettings();
+        }
+      });
+
+      if (!isAuto) {
+        btn.addEventListener("contextmenu", ev => {
+          ev.preventDefault();
+          openContextMenu(ev.clientX, ev.clientY, [
+            { label: "選擇此鈕記憶字型...", action: () => openPresetModal(forList, i) },
+            { label: `記憶目前字型「${curFont}」`, action: () => { presets[i] = curFont; renderPresetGroup(forList); saveSettings(); } },
+            { label: "清除記憶", disabled: isEmpty, action: () => { presets[i] = ""; renderPresetGroup(forList); saveSettings(); } }
+          ]);
+        });
+      }
+      container.appendChild(btn);
+    }
+  }
+
+  function ensureOption(sel, val) {
+    for (let i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === val) return;
+    }
+    sel.add(new Option(val, val));
+  }
+
+  function openPresetModal(forList, index) {
+    state.modalTarget = { forList, index };
+    const presets = forList ? state.listPresets : state.previewPresets;
+    const cur = presets[index] || "";
+    el.presetModalTitle.textContent = `設定${forList ? "清單" : "預覽"}字型快選 #${index}`;
+    el.txtPresetCustom.value = cur;
+    if (FONT_OPTIONS.includes(cur)) el.cmbPresetPick.value = cur;
+    el.presetModal.classList.add("open");
+  }
+
+  function renderThemePicker(wrapEl, forList) {
+    const idx = forList ? state.listThemeIndex : state.previewThemeIndex;
+    const t = READING_THEMES[idx] || READING_THEMES[0];
+    wrapEl.innerHTML = "";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "theme-select-btn";
+    btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;"><span class="theme-swatch" style="background:${t.bg};"></span><span>${t.name}</span></span><span>▾</span>`;
+
+    const menu = document.createElement("div");
+    menu.className = "theme-menu";
+    READING_THEMES.forEach((th, i) => {
+      const item = document.createElement("div");
+      item.className = "theme-menu-item" + (i === idx ? " active" : "");
+      item.innerHTML = `<span class="theme-swatch" style="background:${th.bg};"></span><span>${th.name}</span>`;
+      item.addEventListener("click", () => {
+        if (forList) {
+          state.listThemeIndex = i;
+          renderResultsTable();
+        } else {
+          state.previewThemeIndex = i;
+          reloadPreview();
+        }
+        renderThemePicker(wrapEl, forList);
+        saveSettings();
+      });
+      menu.appendChild(item);
+    });
+
+    btn.addEventListener("click", ev => {
+      ev.stopPropagation();
+      const wasOpen = menu.classList.contains("open");
+      closeAllPopups();
+      if (!wasOpen) menu.classList.add("open");
+    });
+
+    wrapEl.appendChild(btn);
+    wrapEl.appendChild(menu);
+  }
+
+  function stepListFontSize(delta) {
+    const cur = String(state.listFontSize);
+    let idx = LIST_FONT_SIZES.indexOf(cur);
+    if (idx < 0) idx = 3;
+    const nextIdx = Math.max(0, Math.min(LIST_FONT_SIZES.length - 1, idx + delta));
+    state.listFontSize = Number(LIST_FONT_SIZES[nextIdx]);
+    el.cmbListFontSize.value = String(state.listFontSize);
+    renderResultsTable();
+    saveSettings();
+  }
+
+  function stepPreviewFontSize(delta) {
+    const cur = String(state.previewFontSize);
+    let idx = PREVIEW_FONT_SIZES.indexOf(cur);
+    if (idx < 0) idx = 0;
+    const nextIdx = Math.max(1, Math.min(PREVIEW_FONT_SIZES.length - 1, idx + delta));
+    state.previewFontSize = PREVIEW_FONT_SIZES[nextIdx];
+    el.cmbPreviewFontSize.value = String(state.previewFontSize);
+    reloadPreview();
+    saveSettings();
+  }
+
+  // =========================================================
+  // Keyword History Dropdown
+  // =========================================================
+  function addKeywordHistory(kw) {
+    state.keywordHistory = state.keywordHistory.filter(k => k !== kw);
+    state.keywordHistory.unshift(kw);
+    if (state.keywordHistory.length > MAX_HISTORY) state.keywordHistory.length = MAX_HISTORY;
+    saveSettings();
+  }
+
+  function renderKeywordDropdown() {
+    el.keywordDropdown.innerHTML = "";
+    if (state.keywordHistory.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "combo-item";
+      empty.style.color = "#64748B";
+      empty.textContent = "（尚無最近搜尋紀錄）";
+      el.keywordDropdown.appendChild(empty);
+      return;
+    }
+    const maxShow = state.showAllHistory ? state.keywordHistory.length : Math.min(10, state.keywordHistory.length);
+    for (let i = 0; i < maxShow; i++) {
+      const kw = state.keywordHistory[i];
+      const item = document.createElement("div");
+      item.className = "combo-item";
+      item.textContent = kw;
+      item.addEventListener("click", () => {
+        el.txtKeyword.value = kw;
+        el.keywordDropdown.classList.remove("open");
+        performSearch();
+      });
+      el.keywordDropdown.appendChild(item);
+    }
+    if (!state.showAllHistory && state.keywordHistory.length > 10) {
+      const more = document.createElement("div");
+      more.className = "combo-item expand-more";
+      more.textContent = `顯示全部歷史紀錄 (共 ${state.keywordHistory.length} 筆)...`;
+      more.addEventListener("click", ev => {
+        ev.stopPropagation();
+        state.showAllHistory = true;
+        renderKeywordDropdown();
+      });
+      el.keywordDropdown.appendChild(more);
+    }
+  }
+
+  // =========================================================
+  // Context Menu & Popups
+  // =========================================================
+  function closeAllPopups() {
+    el.ctxMenu.classList.remove("open");
+    el.keywordDropdown.classList.remove("open");
+    document.querySelectorAll(".theme-menu.open").forEach(m => m.classList.remove("open"));
+  }
+
+  function openContextMenu(x, y, items) {
+    closeAllPopups();
+    el.ctxMenu.innerHTML = "";
+    items.forEach(it => {
+      if (it.sep) {
+        const sep = document.createElement("div");
+        sep.className = "ctx-sep";
+        el.ctxMenu.appendChild(sep);
+        return;
+      }
+      const div = document.createElement("div");
+      div.className = "ctx-item" + (it.disabled ? " disabled" : "");
+      div.textContent = it.label;
+      if (!it.disabled) {
+        div.addEventListener("click", () => {
+          closeAllPopups();
+          it.action();
+        });
+      }
+      el.ctxMenu.appendChild(div);
+    });
+    el.ctxMenu.classList.add("open");
+    const rect = el.ctxMenu.getBoundingClientRect();
+    const px = Math.min(x, window.innerWidth - rect.width - 8);
+    const py = Math.min(y, window.innerHeight - rect.height - 8);
+    el.ctxMenu.style.left = Math.max(4, px) + "px";
+    el.ctxMenu.style.top = Math.max(4, py) + "px";
+  }
+
+  // =========================================================
+  // Tab Switching & About Info
+  // =========================================================
+  function switchTab(tabName) {
+    const map = {
+      search: ["tabBtnSearch", "panelSearch"],
+      index: ["tabBtnIndex", "panelIndex"],
+      format: ["tabBtnFormat", "panelFormat"],
+      about: ["tabBtnAbout", "panelAbout"]
+    };
+    Object.keys(map).forEach(k => {
+      $(map[k][0]).classList.toggle("active", k === tabName);
+      $(map[k][1]).classList.toggle("active", k === tabName);
+    });
+    if (tabName === "format") updateFormatCounts();
+    if (tabName === "about") {
+      updateAboutRuntimeStats();
+      renderDebugConsole();
+    }
+  }
+
+  function updateAboutRuntimeStats() {
+    const mb = (state.cacheBytes / (1024 * 1024)).toFixed(2);
+    el.lblAboutMeta.textContent = `版次：v2.9.91 Web  |  目前資料來源：${state.sourceName}`;
+    el.lblRuntimeStats.textContent = `已索引：${state.folders.length} 個根目錄 / ${state.docs.length.toLocaleString()} 份文件  |  記憶體快取：${mb} MB`;
+  }
+
+  function populateVersionHistory() {
+    el.aboutHistoryText.textContent =
+      "【版權與專有軟體宣告 / PROPRIETARY SOFTWARE】\n" +
+      "Copyright (c) 2026 Cain Kuo (郭建明) <cain.kuo@gmail.com>. All rights reserved.\n\n" +
+      "【Web 版說明】\n" +
+      "• 支援直接載入桌機版 EasySeeker 產生之 .dat 索引檔（DOCIDX02 / DOCIDX01），無需安裝即可跨平台檢索與預覽。\n" +
+      "• 所有檔案解析與搜尋均於您的瀏覽器本機記憶體執行，不會將任何文件內容傳送至遠端伺服器。\n" +
+      "• 本版本依需求省略「原圖／原貌預覽」功能，專注於高速全文檢索與多主題文字預覽。\n\n" +
+      "【版本更新歷程】\n" +
+      "----------------------------------------------------------------------------------\n" +
+      "● v2.9.91 (2026-12-07) - 修正文字預覽並列引文遭誤併為同一行之問題：追蹤累積行末最後兩個可見字元，當上一行已以閉引號接續逗號／頓號／分號收束且下一行以新開口引號起頭時，保留上下並列分行原貌。\n" +
+      "● v2.9.76 (2026-12-06) - 調整預覽視窗搜尋關鍵字高亮樣式：命中文字保留主題原色，字框以亮黃填滿（一般命中 #FFFF4D、目前焦點 #FFFF00 搭配橘框）。\n" +
+      "● v2.9.64 (2026-12-04) - 全面最佳化搜尋速度與記憶體配置、新增單檔預覽切換快取。\n" +
+      "● v2.9.61 (2026-12-04) - 精修現代化介面配色（Slate & Royal Blue）、擴充「護眼豆沙綠」「柔和月光藍」共 8 種閱讀主題。\n" +
+      "● v2.9.58 (2026-12-03) - 搜尋結果清單支援拖曳調整欄位順序與欄寬、點擊欄位標題排序（▲/▼）。\n" +
+      "● v2.9.30 ~ v2.9.56 - 上下視窗預設 2:3 比例、字型快選與記憶按鈕、50 筆搜尋紀錄、日誌 Ctrl+F 搜尋。";
+  }
+
+  // =========================================================
+  // Event Wiring
+  // =========================================================
+  function wireEvents() {
+    document.addEventListener("click", () => closeAllPopups());
+
+    // Main Tabs
+    $("tabBtnSearch").addEventListener("click", () => switchTab("search"));
+    $("tabBtnIndex").addEventListener("click", () => switchTab("index"));
+    $("tabBtnFormat").addEventListener("click", () => switchTab("format"));
+    $("tabBtnAbout").addEventListener("click", () => switchTab("about"));
+
+    // Subtabs in About
+    $("subBtnAbout").addEventListener("click", () => {
+      $("subBtnAbout").classList.add("active");
+      $("subBtnDebug").classList.remove("active");
+      $("subPanelAbout").classList.add("active");
+      $("subPanelDebug").classList.remove("active");
+    });
+    $("subBtnDebug").addEventListener("click", () => {
+      $("subBtnDebug").classList.add("active");
+      $("subBtnAbout").classList.remove("active");
+      $("subPanelDebug").classList.add("active");
+      $("subPanelAbout").classList.remove("active");
+      renderDebugConsole();
+    });
+
+    // .dat File Picking & Drag-and-Drop
+    const triggerPick = () => el.fileDatInput.click();
+    $("btnQuickLoadDat").addEventListener("click", triggerPick);
+    $("btnChooseDat").addEventListener("click", triggerPick);
+
+    el.fileDatInput.addEventListener("change", () => {
+      if (el.fileDatInput.files && el.fileDatInput.files[0]) {
+        loadDatFile(el.fileDatInput.files[0]);
+        el.fileDatInput.value = "";
+      }
+    });
+
+    el.datDropZone.addEventListener("dragover", ev => { ev.preventDefault(); el.datDropZone.classList.add("dragover"); });
+    el.datDropZone.addEventListener("dragleave", () => el.datDropZone.classList.remove("dragover"));
+    el.datDropZone.addEventListener("drop", ev => {
+      ev.preventDefault();
+      el.datDropZone.classList.remove("dragover");
+      if (ev.dataTransfer.files && ev.dataTransfer.files[0]) loadDatFile(ev.dataTransfer.files[0]);
+    });
+
+    let dragDepth = 0;
+    window.addEventListener("dragenter", ev => {
+      if (ev.dataTransfer && Array.from(ev.dataTransfer.types).includes("Files")) {
+        dragDepth++;
+        el.globalDropOverlay.classList.add("active");
+      }
+    });
+    window.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) el.globalDropOverlay.classList.remove("active");
+    });
+    window.addEventListener("dragover", ev => ev.preventDefault());
+    window.addEventListener("drop", ev => {
+      ev.preventDefault();
+      dragDepth = 0;
+      el.globalDropOverlay.classList.remove("active");
+      if (ev.dataTransfer.files && ev.dataTransfer.files[0]) loadDatFile(ev.dataTransfer.files[0]);
+    });
+
+    // Search Controls
+    el.btnSearch.addEventListener("click", performSearch);
+    el.txtKeyword.addEventListener("keydown", ev => {
+      if (ev.key === "Enter") { ev.preventDefault(); el.keywordDropdown.classList.remove("open"); performSearch(); }
+    });
+    el.btnKeywordDrop.addEventListener("click", ev => {
+      ev.stopPropagation();
+      const wasOpen = el.keywordDropdown.classList.contains("open");
+      closeAllPopups();
+      if (!wasOpen) {
+        state.showAllHistory = false;
+        renderKeywordDropdown();
+        el.keywordDropdown.classList.add("open");
+      }
+    });
+
+    // Keyword box resize grip
+    el.keywordGrip.addEventListener("mousedown", ev => {
+      ev.preventDefault();
+      const startX = ev.clientX;
+      const startW = el.txtKeyword.offsetWidth;
+      const onMove = me => {
+        const nw = Math.max(140, Math.min(900, startW + (me.clientX - startX)));
+        state.keywordBoxWidth = nw;
+        el.txtKeyword.style.width = nw + "px";
+      };
+      const onUp = () => {
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        saveSettings();
+      };
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+    });
+    el.keywordGrip.addEventListener("dblclick", () => {
+      state.keywordBoxWidth = 410;
+      el.txtKeyword.style.width = "410px";
+      saveSettings();
+    });
+
+    // Horizontal Splitter (2:3 default)
+    el.splitTop.style.height = Math.round(state.splitTopRatio * 100) + "%";
+    el.splitDivider.addEventListener("mousedown", ev => {
+      ev.preventDefault();
+      el.splitDivider.classList.add("dragging");
+      const rect = el.splitContainer.getBoundingClientRect();
+      const onMove = me => {
+        const ratio = Math.max(0.18, Math.min(0.75, (me.clientY - rect.top) / rect.height));
+        state.splitTopRatio = ratio;
+        el.splitTop.style.height = (ratio * 100).toFixed(2) + "%";
+      };
+      const onUp = () => {
+        el.splitDivider.classList.remove("dragging");
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        saveSettings();
+      };
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+    });
+
+    // List Font & Zoom
+    el.cmbListFontFamily.addEventListener("change", () => {
+      state.listFontFamily = el.cmbListFontFamily.value;
+      renderResultsTable();
+      renderPresetGroup(true);
+      saveSettings();
+    });
+    el.cmbListFontSize.addEventListener("change", () => {
+      state.listFontSize = Number(el.cmbListFontSize.value) || 11;
+      renderResultsTable();
+      saveSettings();
+    });
+    el.btnListFontMinus.addEventListener("click", () => stepListFontSize(-1));
+    el.btnListFontPlus.addEventListener("click", () => stepListFontSize(1));
+    el.resultsScroll.addEventListener("wheel", ev => {
+      if (ev.ctrlKey) {
+        ev.preventDefault();
+        stepListFontSize(ev.deltaY < 0 ? 1 : -1);
+      }
+    }, { passive: false });
+    el.resultsScroll.addEventListener("keydown", ev => {
+      if (ev.key === "ArrowDown") { ev.preventDefault(); selectResultRow(state.selectedDocIndex + 1); }
+      else if (ev.key === "ArrowUp") { ev.preventDefault(); selectResultRow(state.selectedDocIndex - 1); }
+    });
+
+    // Preview Controls & Zoom
+    el.btnPrevMatch.addEventListener("click", () => jumpMatch(-1));
+    el.btnNextMatch.addEventListener("click", () => jumpMatch(1));
+    el.cmbPreviewFontFamily.addEventListener("change", () => {
+      state.previewFontFamily = el.cmbPreviewFontFamily.value;
+      reloadPreview();
+      renderPresetGroup(false);
+      saveSettings();
+    });
+    el.cmbPreviewFontSize.addEventListener("change", () => {
+      state.previewFontSize = el.cmbPreviewFontSize.value;
+      reloadPreview();
+      saveSettings();
+    });
+    el.btnPreviewFontMinus.addEventListener("click", () => stepPreviewFontSize(-1));
+    el.btnPreviewFontPlus.addEventListener("click", () => stepPreviewFontSize(1));
+    el.cmbEncoding.addEventListener("change", () => {
+      state.encoding = el.cmbEncoding.value;
+      reloadPreview();
+      saveSettings();
+    });
+    el.previewPane.addEventListener("wheel", ev => {
+      if (ev.ctrlKey) {
+        ev.preventDefault();
+        stepPreviewFontSize(ev.deltaY < 0 ? 1 : -1);
+      }
+    }, { passive: false });
+    el.previewPane.addEventListener("contextmenu", ev => {
+      ev.preventDefault();
+      const sel = window.getSelection().toString();
+      openContextMenu(ev.clientX, ev.clientY, [
+        { label: "複製 (Copy)", disabled: !sel, action: () => copyTextToClipboard(sel, "已複製選取文字") },
+        {
+          label: "全選 (Select All)",
+          action: () => {
+            const range = document.createRange();
+            range.selectNodeContents(el.previewPane);
+            const s = window.getSelection();
+            s.removeAllRanges();
+            s.addRange(range);
+          }
+        }
+      ]);
+    });
+
+    // Folder Tree Bulk Actions
+    $("btnCheckAllFolders").addEventListener("click", () => {
+      state.excludedFolders.clear();
+      updateDocumentScope();
+      renderFolderTree();
+    });
+    $("btnUncheckAllFolders").addEventListener("click", () => {
+      treeRootNodes.forEach(n => state.excludedFolders.add(n.path.toLowerCase()));
+      updateDocumentScope();
+      renderFolderTree();
+    });
+
+    // Format Checkboxes & Options
+    $("btnCheckAllFmt").addEventListener("click", () => {
+      el.chkFmtPdf.checked = el.chkFmtWord.checked = el.chkFmtPpt.checked = el.chkFmtExcel.checked = el.chkFmtText.checked = true;
+      syncFormatsFromUI();
+    });
+    $("btnUncheckAllFmt").addEventListener("click", () => {
+      el.chkFmtPdf.checked = el.chkFmtWord.checked = el.chkFmtPpt.checked = el.chkFmtExcel.checked = el.chkFmtText.checked = false;
+      syncFormatsFromUI();
+    });
+    [el.chkFmtPdf, el.chkFmtWord, el.chkFmtPpt, el.chkFmtExcel, el.chkFmtText].forEach(c => {
+      c.addEventListener("change", syncFormatsFromUI);
+    });
+    el.chkIgnoreAccents.addEventListener("change", () => {
+      state.ignoreAccents = el.chkIgnoreAccents.checked;
+      saveSettings();
+      if (state.currentKeyword) reloadPreview();
+    });
+    el.chkMergeVerticalLines.addEventListener("change", () => {
+      state.mergeVerticalLines = el.chkMergeVerticalLines.checked;
+      saveSettings();
+      reloadPreview();
+    });
+
+    // Preset Modal
+    el.cmbPresetPick.addEventListener("change", () => {
+      el.txtPresetCustom.value = el.cmbPresetPick.value;
+    });
+    $("btnPresetCancel").addEventListener("click", () => el.presetModal.classList.remove("open"));
+    $("btnPresetClear").addEventListener("click", () => {
+      if (!state.modalTarget) return;
+      const { forList, index } = state.modalTarget;
+      const presets = forList ? state.listPresets : state.previewPresets;
+      presets[index] = "";
+      renderPresetGroup(forList);
+      saveSettings();
+      el.presetModal.classList.remove("open");
+    });
+    $("btnPresetSave").addEventListener("click", () => {
+      if (!state.modalTarget) return;
+      const val = el.txtPresetCustom.value.trim();
+      const { forList, index } = state.modalTarget;
+      const presets = forList ? state.listPresets : state.previewPresets;
+      presets[index] = val;
+      if (val) {
+        if (forList) {
+          state.listFontFamily = val;
+          ensureOption(el.cmbListFontFamily, val);
+          el.cmbListFontFamily.value = val;
+          renderResultsTable();
+        } else {
+          state.previewFontFamily = val;
+          ensureOption(el.cmbPreviewFontFamily, val);
+          el.cmbPreviewFontFamily.value = val;
+          reloadPreview();
+        }
+      }
+      renderPresetGroup(forList);
+      saveSettings();
+      el.presetModal.classList.remove("open");
+    });
+
+    // About & Debug Controls
+    $("btnTrimMem").addEventListener("click", () => {
+      let freed = 0;
+      if (!state.isSampleMode && state.datFile) {
+        state.docs.forEach(d => {
+          if (d.cachedText !== null) { d.cachedText = null; freed++; }
+        });
+      }
+      updateAboutRuntimeStats();
+      logDebug("MEM", `已釋放 ${freed} 份文件解碼字串快取`);
+      showToast(`已最佳化快取（釋放 ${freed} 筆解碼快取）`);
+    });
+    el.chkDebugMode.addEventListener("change", () => {
+      state.debugEnabled = el.chkDebugMode.checked;
+    });
+    $("btnDebugDump").addEventListener("click", () => {
+      const sample = state.docs.slice(0, 5).map((d, i) => `#${i + 1} ${d.filePath} (${d.contentByteLength} bytes)`).join(" | ");
+      logDebug("SAMPLE-DUMP", sample || "無索引文件");
+      renderDebugConsole();
+    });
+    $("btnDebugCopy").addEventListener("click", () => copyTextToClipboard(state.debugLogs.join("\n"), "已複製 DEBUG 日誌"));
+    $("btnDebugClear").addEventListener("click", () => { state.debugLogs = []; renderDebugConsole(); });
+    $("btnDebugFind").addEventListener("click", () => {
+      el.debugFindBar.classList.add("open");
+      el.txtDebugFind.focus();
+    });
+    $("btnDebugFindClose").addEventListener("click", () => el.debugFindBar.classList.remove("open"));
+    let debugFindPos = -1;
+    function findInDebug(dir) {
+      const q = el.txtDebugFind.value.trim().toLowerCase();
+      if (!q) return;
+      const matches = [];
+      state.debugLogs.forEach((line, idx) => {
+        if (line.toLowerCase().includes(q)) matches.push(idx);
+      });
+      if (matches.length === 0) {
+        el.lblDebugFindStatus.textContent = "找不到符合紀錄";
+        return;
+      }
+      debugFindPos = (debugFindPos + dir + matches.length) % matches.length;
+      const lineIdx = matches[debugFindPos];
+      el.lblDebugFindStatus.textContent = `第 ${debugFindPos + 1} / ${matches.length} 筆（行 ${lineIdx + 1}）`;
+      const ratio = lineIdx / Math.max(1, state.debugLogs.length);
+      el.debugConsole.scrollTop = Math.floor(el.debugConsole.scrollHeight * ratio);
+    }
+    $("btnDebugFindNext").addEventListener("click", () => findInDebug(1));
+    $("btnDebugFindPrev").addEventListener("click", () => findInDebug(-1));
+    el.txtDebugFind.addEventListener("keydown", ev => {
+      if (ev.key === "Enter") findInDebug(ev.shiftKey ? -1 : 1);
+    });
+
+    // Global Keyboard Shortcuts (F3 / Shift+F3 / Ctrl+F)
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "F3") {
+        ev.preventDefault();
+        jumpMatch(ev.shiftKey ? -1 : 1);
+      } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "f") {
+        if ($("panelAbout").classList.contains("active") && $("subPanelDebug").classList.contains("active")) {
+          ev.preventDefault();
+          el.debugFindBar.classList.add("open");
+          el.txtDebugFind.focus();
+        } else if ($("panelSearch").classList.contains("active")) {
+          ev.preventDefault();
+          el.txtKeyword.focus();
+          el.txtKeyword.select();
+        }
+      }
+    });
+  }
+
+  // =========================================================
+  // Initialization
+  // =========================================================
+  loadSettings();
+  populateSelects();
+  renderPresetGroup(true);
+  renderPresetGroup(false);
+  renderThemePicker(el.listThemeWrap, true);
+  renderThemePicker(el.previewThemeWrap, false);
+  populateVersionHistory();
+  wireEvents();
+  initEmptyState();
+})();
+</script>
+</body>
+</html>
