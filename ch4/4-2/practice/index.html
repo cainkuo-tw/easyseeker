@@ -200,22 +200,28 @@
     let speechTimer = null;
     let speechRunId = 0;
     let activeSpeakRestore = null;
-    function isSpeakingActive() {
-      return Boolean(speechTimer || (window.speechSynthesis && window.speechSynthesis.speaking));
+    let activeSpeakBtn = null;
+    function isSpeakingActive(btn = null) {
+      const active = Boolean(speechTimer || activeSpeakBtn || (window.speechSynthesis && window.speechSynthesis.speaking));
+      if (!btn) return active;
+      return active && activeSpeakBtn === btn;
     }
     function stopSpeech() {
       speechRunId += 1;
       if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      activeSpeakBtn = null;
       if (activeSpeakRestore) { const fn = activeSpeakRestore; activeSpeakRestore = null; fn(); }
     }
 
     function speakSequence(segments, btn) {
       if (!('speechSynthesis' in window)) return;
+      const wasSpeaking = Boolean(window.speechSynthesis.speaking || speechTimer);
       stopSpeech();
       const runId = speechRunId;
       let idx = 0;
       if (btn) {
+        activeSpeakBtn = btn;
         const origHtml = btn.innerHTML;
         const origW = btn.getBoundingClientRect().width;
         if (origW > 0) {
@@ -223,6 +229,7 @@
           btn.style.justifyContent = 'center';
         }
         activeSpeakRestore = () => {
+          activeSpeakBtn = null;
           btn.innerHTML = origHtml;
           btn.style.width = '';
           btn.style.justifyContent = '';
@@ -230,6 +237,7 @@
         btn.innerHTML = '<span>⏹️</span><span>停止</span>';
       }
       function finish() {
+        activeSpeakBtn = null;
         if (activeSpeakRestore) { const fn = activeSpeakRestore; activeSpeakRestore = null; fn(); }
       }
       function next() {
@@ -252,7 +260,7 @@
           if (wait > 0 && idx < segments.length) {
             speechTimer = setTimeout(next, wait);
           } else {
-            next();
+            if (wasSpeaking) { speechTimer = setTimeout(next, 40); } else { next(); }
           }
         };
         u.onerror = () => { if (runId === speechRunId) finish(); };
@@ -351,7 +359,7 @@
       b.className = 'shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white hover:bg-indigo-600 hover:text-white border border-slate-300 text-[11px] font-bold text-slate-700 transition whitespace-nowrap';
       b.innerHTML = label;
       b.addEventListener('click', () => {
-        if (isSpeakingActive()) { stopSpeech(); renderQuestions(); return; }
+        if (isSpeakingActive(b)) { stopSpeech(); renderQuestions(); return; }
         const acc = accent || getQuestionAccent(1);
         speakSequence([{ text, gender, accent: acc }], b);
       });
@@ -395,7 +403,7 @@
           playOpt.className = 'shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-indigo-600 hover:text-white border border-slate-300 text-[11px] font-bold text-slate-700 shadow-sm transition whitespace-nowrap';
           playOpt.innerHTML = `<span>🔊</span><span>${vLabel}</span>`;
           playOpt.addEventListener('click', () => {
-            if (isSpeakingActive()) { stopSpeech(); renderQuestions(); return; }
+            if (isSpeakingActive(playOpt)) { stopSpeech(); renderQuestions(); return; }
             speakSequence([{ text: opt.en, gender: voiceGender, accent: qAccent }], playOpt);
           });
 
@@ -421,7 +429,7 @@
         const p2Btn = fb.querySelector('.play-p2-prompt');
         if (p2Btn) {
           p2Btn.addEventListener('click', () => {
-            if (isSpeakingActive()) { stopSpeech(); renderQuestions(); return; }
+            if (isSpeakingActive(p2Btn)) { stopSpeech(); renderQuestions(); return; }
             speakSequence([{ text: q.promptEn, gender: 'female', accent: qAccent }], p2Btn);
           });
         }
@@ -429,7 +437,7 @@
         if (p5Btn) {
           const fullSent = q.q.replace('_______', (q.options.find(o => o.label === q.answer) || {}).en || '');
           p5Btn.addEventListener('click', () => {
-            if (isSpeakingActive()) { stopSpeech(); renderQuestions(); return; }
+            if (isSpeakingActive(p5Btn)) { stopSpeech(); renderQuestions(); return; }
             speakSequence([{ text: fullSent, gender: 'female', accent: qAccent }], p5Btn);
           });
         }
@@ -516,7 +524,7 @@
           block.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100"><h3 class="text-xs sm:text-sm font-extrabold text-slate-900">${conv.title}</h3><button type="button" class="play-p3 px-3 py-1 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">🔊 播放對話（${p3Voices}）</button></div>${conv.svg ? conv.svg : ''}${allAns ? `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-2">${conv.lines.map((l,i)=>`<div class="flex items-start justify-between gap-2"><div><strong class="text-indigo-700">${l.speaker}（${getVoiceLabel(spkAccent(l.speaker, l.gender), l.gender)}）:</strong> ${l.text}<br><span class="text-slate-500">${conv.zhLines[i]}</span></div><button type="button" data-p3-line="${i}" class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white hover:bg-indigo-600 hover:text-white border border-slate-300 text-[11px] font-bold text-slate-700 transition">🔊 朗讀</button></div>`).join('')}</div>` : ''}${allAns && conv.analysis ? `<div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 text-xs text-slate-700 space-y-1 leading-relaxed"><div class="font-bold text-indigo-800">📖 對話重點解析（單字・片語・文法）</div><div><span class="font-bold text-amber-700">【單字/片語】</span>${conv.analysis.vocab}</div><div><span class="font-bold text-emerald-700">【文法】</span>${conv.analysis.grammar}</div></div>` : ''}`;
           block.querySelectorAll('[data-p3-line]').forEach(lb => {
             lb.addEventListener('click', () => {
-              if (isSpeakingActive()) { stopSpeech(); renderQuestions(); return; }
+              if (isSpeakingActive(lb)) { stopSpeech(); renderQuestions(); return; }
               const line = conv.lines[Number(lb.dataset.p3Line)];
               if (line) speakSequence([{ text: line.text, gender: line.gender, accent: spkAccent(line.speaker, line.gender) }], lb);
             });
@@ -566,7 +574,7 @@
           const p4Sents = splitSentences(talk.text);
           block.querySelectorAll('[data-p4-sent]').forEach(sb => {
             sb.addEventListener('click', () => {
-              if (isSpeakingActive()) { stopSpeech(); renderQuestions(); return; }
+              if (isSpeakingActive(sb)) { stopSpeech(); renderQuestions(); return; }
               const sTxt = (p4Sents[Number(sb.dataset.p4Sent)] || '').trim();
               if (sTxt) speakSequence([{ text: sTxt, gender: talk.gender, accent: p4Accent }], sb);
             });
@@ -639,13 +647,13 @@
           const p67Btn = block.querySelector('.play-p67');
           if (p67Btn) {
             p67Btn.addEventListener('click', () => {
-              if (isSpeakingActive()) { stopSpeech(); renderQuestions(); return; }
+              if (isSpeakingActive(p67Btn)) { stopSpeech(); renderQuestions(); return; }
               speakSequence([{ text: completedBody, gender: 'female', accent: pAccent }], p67Btn);
             });
           }
           block.querySelectorAll('[data-p67-sent]').forEach(sb => {
             sb.addEventListener('click', () => {
-              if (isSpeakingActive()) { stopSpeech(); renderQuestions(); return; }
+              if (isSpeakingActive(sb)) { stopSpeech(); renderQuestions(); return; }
               const sTxt = (pSents[Number(sb.dataset.p67Sent)] || '').trim();
               if (sTxt) speakSequence([{ text: sTxt, gender: 'female', accent: pAccent }], sb);
             });
