@@ -541,7 +541,7 @@
             const qHdr = document.createElement('div');
             qHdr.className = 'flex items-start justify-between gap-2';
             qHdr.innerHTML = `<div class="text-sm font-bold text-slate-900"><span class="text-indigo-600 mr-1">Q${q.id}.</span>${q.q}</div>`;
-            if (answers[q.id]) qHdr.appendChild(createMiniSpeakBtn(q.q, 'female', getQuestionAccent(q.id), '🔊 朗讀題目'));
+            qHdr.appendChild(createMiniSpeakBtn(q.q, 'female', getQuestionAccent(q.id), '🔊 朗讀題目'));
             qBox.appendChild(qHdr);
             qBox.appendChild(renderOptionButtons(q, false));
             block.appendChild(qBox);
@@ -590,7 +590,7 @@
             const qHdr = document.createElement('div');
             qHdr.className = 'flex items-start justify-between gap-2';
             qHdr.innerHTML = `<div class="text-sm font-bold text-slate-900"><span class="text-indigo-600 mr-1">Q${q.id}.</span>${q.q}</div>`;
-            if (answers[q.id]) qHdr.appendChild(createMiniSpeakBtn(q.q, 'female', getQuestionAccent(q.id), '🔊 朗讀題目'));
+            qHdr.appendChild(createMiniSpeakBtn(q.q, 'female', getQuestionAccent(q.id), '🔊 朗讀題目'));
             qBox.appendChild(qHdr);
             qBox.appendChild(renderOptionButtons(q, false));
             block.appendChild(qBox);
@@ -657,7 +657,7 @@
             const qHdr = document.createElement('div');
             qHdr.className = 'flex items-start justify-between gap-2';
             qHdr.innerHTML = `<div class="text-sm font-bold text-slate-900"><span class="text-emerald-600 mr-1">Q${q.id}.</span>${q.q}</div>`;
-            if (answers[q.id] && key === 'p7') qHdr.appendChild(createMiniSpeakBtn(q.q, 'female', getQuestionAccent(q.id), '🔊 朗讀題目'));
+            if (key === 'p7') qHdr.appendChild(createMiniSpeakBtn(q.q, 'female', getQuestionAccent(q.id), '🔊 朗讀題目'));
             qBox.appendChild(qHdr);
             qBox.appendChild(renderOptionButtons(q, false));
             block.appendChild(qBox);
