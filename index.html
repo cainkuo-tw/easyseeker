@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EasySeeker 文書檢索系統 v2.9.91 (Web)</title>
+<title>EasySeeker 文書檢索系統 v2.9.98 (Web)</title>
 <style>
   :root {
     --canvas-bg: #EEF3F9;
@@ -327,6 +327,9 @@
   mark.es-match.current {
     background: var(--match-cur-bg); outline: 2px solid #EA580C; box-shadow: 0 0 0 2px rgba(234,88,12,0.25);
   }
+  .es-line { white-space: pre-wrap; min-height: 1.68em; }
+  .es-couplet-block { display: grid; column-gap: 1.8em; align-items: baseline; }
+  .es-couplet-cell { white-space: pre-wrap; min-width: 0; }
 
   /* Index Tab */
   .drop-zone {
@@ -643,9 +646,9 @@
     </div>
     <div class="subtab-panel active" id="subPanelAbout">
       <div class="about-header">
-        <div style="font-size:18px;font-weight:700;color:var(--primary-text);margin-bottom:6px;">EasySeeker 多語系文書檢索系統  v2.9.91 (Web 版)</div>
+        <div style="font-size:18px;font-weight:700;color:var(--primary-text);margin-bottom:6px;">EasySeeker 多語系文書檢索系統  v2.9.98 (Web 版)</div>
         <div style="font-weight:600;margin-bottom:4px;">作者：Cain Kuo (郭建明)  |  聯絡信箱：cain.kuo@gmail.com  |  授權：Proprietary (All Rights Reserved)</div>
-        <div class="lbl-sec" id="lblAboutMeta" style="margin-bottom:6px;">版次：v2.9.91 Web  |  資料來源：尚未載入</div>
+        <div class="lbl-sec" id="lblAboutMeta" style="margin-bottom:6px;">版次：v2.9.98 Web  |  資料來源：尚未載入</div>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
           <span style="color:var(--success);font-weight:700;" id="lblRuntimeStats">正在讀取系統狀態...</span>
           <button type="button" class="btn" id="btnTrimMem">立即最佳化快取</button>
@@ -709,7 +712,7 @@
   "use strict";
 
   // =========================================================
-  // Constants & Reading Themes (v2.9.91)
+  // Constants & Reading Themes (v2.9.98)
   // =========================================================
   const READING_THEMES = [
     { name: "預設模式", bg: "#FFFFFF", fg: "#1E293B" },
@@ -1599,7 +1602,9 @@
     logDebug("SEARCH", `關鍵字「${keyword}」-> 掃描 ${scanned} 檔，符合 ${rows.length} 檔（${totalHits} 處），耗時 ${secs}s`);
 
     if (rows.length > 0) {
-      selectResultRow(0);
+      state.selectedDocIndex = -1;
+      el.lblMatchInfo.textContent = "尚未選取檔案";
+      el.previewPane.innerHTML = `<div class="preview-empty">已找到 ${rows.length.toLocaleString()} 個符合檔案，請點選上方結果清單中的文件以載入預覽。</div>`;
     } else {
       state.selectedDocIndex = -1;
       el.lblMatchInfo.textContent = "找不到符合內容";
@@ -1859,6 +1864,59 @@
     state.currentMatchIdx = -1;
   }
 
+  const RX_HANG_LIST = /^([●○■□◆◇❖•➢※★☆]\s*|\d+[\.\、\)）]\s*|[\(（][一二三四五六七八九十百千\d]+[\)）]\s*|[一二三四五六七八九十百千]+[、\.．]\s*)/;
+  const RX_HANG_QUOTE = /^([\u4E00-\u9FFF](?:[\u4E00-\u9FFF \u00A0\u3000]{0,9}[\u4E00-\u9FFF])?[：:][ \u00A0]*)/;
+
+  function estimateHalfUnits(str) {
+    let u = 0;
+    for (let i = 0; i < str.length; i++) {
+      u += str.charCodeAt(i) <= 0x7e ? 1 : 2;
+    }
+    return u;
+  }
+
+  function getHangingPrefixEm(line) {
+    if (!line) return 0;
+    const firstTab = line.indexOf("\t");
+    if (firstTab < 0) {
+      const mList = line.match(RX_HANG_LIST);
+      if (mList && line.length > mList[0].length + 4) {
+        const hu = estimateHalfUnits(mList[0]);
+        if (hu > 0 && hu <= 40) return hu * 0.5;
+      }
+    }
+    const mQuote = line.match(RX_HANG_QUOTE);
+    if (mQuote && line.length > mQuote[0].length + 8 && (firstTab < 0 || firstTab > mQuote[0].length + 2)) {
+      const after = line[mQuote[0].length];
+      if (!"「『﹁﹃“‘".includes(after)) {
+        const hu = estimateHalfUnits(mQuote[0]);
+        if (hu > 0 && hu <= 40) return hu * 0.5;
+      }
+    }
+    return 0;
+  }
+
+  function renderSliceHtml(str, baseOffset, ranges, rState) {
+    let out = "";
+    let cur = 0;
+    const endOffset = baseOffset + str.length;
+    while (rState.idx < ranges.length && ranges[rState.idx][1] <= baseOffset) rState.idx++;
+    while (rState.idx < ranges.length && ranges[rState.idx][0] < endOffset) {
+      const [rs, re] = ranges[rState.idx];
+      const localS = Math.max(0, rs - baseOffset);
+      const localE = Math.min(str.length, re - baseOffset);
+      if (localS > cur) out += escapeHtml(str.slice(cur, localS));
+      if (localE > localS) {
+        out += `<mark class="es-match" data-midx="${rState.idx}">${escapeHtml(str.slice(localS, localE))}</mark>`;
+      }
+      cur = localE;
+      if (re <= endOffset) rState.idx++;
+      else break;
+    }
+    if (cur < str.length) out += escapeHtml(str.slice(cur));
+    return out;
+  }
+
   async function reloadPreview() {
     if (state.selectedDocIndex < 0 || state.selectedDocIndex >= state.searchResults.length) {
       resetPreviewEmpty();
@@ -1879,55 +1937,144 @@
 
     const kw = state.currentKeyword;
     const ignoreAccents = el.chkIgnoreAccents.checked;
+    const ranges = [];
+    if (kw) {
+      const needleLower = (ignoreAccents ? removeDiacritics(kw) : kw).toLowerCase();
+      if (!ignoreAccents) {
+        const low = text.toLowerCase();
+        let pos = 0;
+        while (ranges.length < 2000 && (pos = low.indexOf(needleLower, pos)) !== -1) {
+          ranges.push([pos, pos + kw.length]);
+          pos += kw.length;
+        }
+      } else {
+        let normStr = "";
+        const mapIdx = [];
+        for (let i = 0; i < text.length; i++) {
+          const ch = removeDiacritics(text[i]).toLowerCase();
+          for (let k = 0; k < ch.length; k++) {
+            normStr += ch[k];
+            mapIdx.push(i);
+          }
+        }
+        let pos = 0;
+        while (ranges.length < 2000 && (pos = normStr.indexOf(needleLower, pos)) !== -1) {
+          const startOrig = mapIdx[pos];
+          const endOrig = mapIdx[pos + needleLower.length - 1] + 1;
+          ranges.push([startOrig, endOrig]);
+          pos += needleLower.length;
+        }
+      }
+    }
+
+    if (!text) {
+      el.previewPane.innerHTML = '<div class="preview-empty">（文件無文字內容）</div>';
+      state.currentMatches = [];
+      state.currentMatchIdx = -1;
+      el.lblMatchInfo.textContent = kw ? "第 0 / 0 處" : "預覽中";
+      return;
+    }
+
+    // Split lines with exact offsets & detect [TAB] / bridged 2+ space couplet blocks + hanging indents (v2.9.98)
+    const rawLines = text.split("\n");
+    const lineStarts = new Array(rawLines.length);
+    let accOff = 0;
+    for (let i = 0; i < rawLines.length; i++) {
+      lineStarts[i] = accOff;
+      accOff += rawLines[i].length + 1;
+    }
+
+    // Bridge 2+ space interior gaps inside or extending single-TAB couplet blocks
+    const splitCol = new Array(rawLines.length).fill(null);
+    const hasTabCouplet = new Array(rawLines.length).fill(false);
+    for (let i = 0; i < rawLines.length; i++) {
+      const ln = rawLines[i];
+      const t1 = ln.indexOf("\t");
+      if (t1 > 0 && ln.indexOf("\t", t1 + 1) < 0) {
+        const left = ln.slice(0, t1).trimEnd();
+        const right = ln.slice(t1 + 1).trim();
+        if (left.length >= 2 && right.length >= 2) {
+          hasTabCouplet[i] = true;
+          splitCol[i] = { gapStart: t1, gapEnd: t1 + 1 };
+        }
+      }
+    }
+    for (let i = 0; i < rawLines.length; i++) {
+      if (hasTabCouplet[i]) continue;
+      const ln = rawLines[i];
+      if (!ln || ln.length < 8 || ln.indexOf("\t") >= 0) continue;
+      const prevOk = (i >= 1 && (hasTabCouplet[i - 1] || splitCol[i - 1]));
+      if (!prevOk) continue;
+      const nextOk = (i + 1 < rawLines.length && hasTabCouplet[i + 1]);
+      const twoPrevOk = (i >= 2 && (hasTabCouplet[i - 1] || splitCol[i - 1]) && (hasTabCouplet[i - 2] || splitCol[i - 2]));
+      if (!nextOk && !twoPrevOk) continue;
+      const trimmed = ln.trimEnd();
+      if (estimateHalfUnits(trimmed) > 96) continue;
+      const mGap = trimmed.match(/^(.{4,}?)([ \u00A0]{2,})(.{4,})$/);
+      if (mGap) {
+        const gs = mGap[1].length;
+        const ge = gs + mGap[2].length;
+        splitCol[i] = { gapStart: gs, gapEnd: ge };
+      }
+    }
+
+    const parts = [];
+    const rState = { idx: 0 };
+    let i = 0;
+    while (i < rawLines.length) {
+      if (splitCol[i]) {
+        const blockStart = i;
+        while (i < rawLines.length && splitCol[i]) i++;
+        const blockEnd = i;
+        if (blockEnd - blockStart >= 2) {
+          const hangEm = getHangingPrefixEm(rawLines[blockStart]);
+          let maxCol0Em = 8;
+          for (let r = blockStart; r < blockEnd; r++) {
+            const leftStr = rawLines[r].slice(0, splitCol[r].gapStart).trimEnd();
+            const wEm = estimateHalfUnits(leftStr) * 0.5;
+            if (r === blockStart && hangEm > 0) {
+              if (wEm > maxCol0Em) maxCol0Em = wEm;
+            } else {
+              const effEm = hangEm + wEm;
+              if (effEm > maxCol0Em) maxCol0Em = effEm;
+            }
+          }
+          parts.push(`<div class="es-couplet-block" style="grid-template-columns: ${maxCol0Em.toFixed(1)}em 1fr;">`);
+          for (let r = blockStart; r < blockEnd; r++) {
+            const ln = rawLines[r];
+            const sp = splitCol[r];
+            const base = lineStarts[r];
+            const leftHtml = renderSliceHtml(ln.slice(0, sp.gapStart), base, ranges, rState);
+            const rightHtml = renderSliceHtml(ln.slice(sp.gapEnd), base + sp.gapEnd, ranges, rState);
+            let styleAttr = "";
+            if (hangEm > 0) {
+              styleAttr = (r === blockStart)
+                ? ` style="padding-left:${hangEm}em;text-indent:-${hangEm}em;"`
+                : ` style="padding-left:${hangEm}em;"`;
+            }
+            parts.push(`<div class="es-couplet-cell"${styleAttr}>${leftHtml}</div><div class="es-couplet-cell">${rightHtml}</div>`);
+          }
+          parts.push(`</div>`);
+          continue;
+        }
+        i = blockStart;
+      }
+
+      const ln = rawLines[i];
+      const hangEm = getHangingPrefixEm(ln);
+      const lineHtml = renderSliceHtml(ln, lineStarts[i], ranges, rState);
+      const styleAttr = hangEm > 0 ? ` style="padding-left:${hangEm}em;text-indent:-${hangEm}em;"` : "";
+      parts.push(`<div class="es-line"${styleAttr}>${lineHtml || "&#8203;"}</div>`);
+      i++;
+    }
+
+    el.previewPane.innerHTML = parts.join("");
     if (!kw) {
-      el.previewPane.textContent = text;
       state.currentMatches = [];
       state.currentMatchIdx = -1;
       el.lblMatchInfo.textContent = "預覽中";
       return;
     }
-
-    // Highlight matches preserving original ink color
-    const needleLower = (ignoreAccents ? removeDiacritics(kw) : kw).toLowerCase();
-    const ranges = [];
-    if (!ignoreAccents) {
-      const low = text.toLowerCase();
-      let pos = 0;
-      while ((pos = low.indexOf(needleLower, pos)) !== -1) {
-        ranges.push([pos, pos + kw.length]);
-        pos += kw.length;
-      }
-    } else {
-      // Map normalized char offsets back to original text
-      let normStr = "";
-      const mapIdx = [];
-      for (let i = 0; i < text.length; i++) {
-        const ch = removeDiacritics(text[i]).toLowerCase();
-        for (let k = 0; k < ch.length; k++) {
-          normStr += ch[k];
-          mapIdx.push(i);
-        }
-      }
-      let pos = 0;
-      while ((pos = normStr.indexOf(needleLower, pos)) !== -1) {
-        const startOrig = mapIdx[pos];
-        const endOrig = mapIdx[pos + needleLower.length - 1] + 1;
-        ranges.push([startOrig, endOrig]);
-        pos += needleLower.length;
-      }
-    }
-
-    let html = "";
-    let cursor = 0;
-    for (let i = 0; i < ranges.length; i++) {
-      const [s, e] = ranges[i];
-      if (s > cursor) html += escapeHtml(text.slice(cursor, s));
-      html += `<mark class="es-match" data-midx="${i}">${escapeHtml(text.slice(s, e))}</mark>`;
-      cursor = e;
-    }
-    if (cursor < text.length) html += escapeHtml(text.slice(cursor));
-
-    el.previewPane.innerHTML = html || '<div class="preview-empty">（文件無文字內容）</div>';
     state.currentMatches = Array.from(el.previewPane.querySelectorAll("mark.es-match"));
     if (state.currentMatches.length > 0) {
       state.currentMatchIdx = 0;
@@ -2255,7 +2402,7 @@
 
   function updateAboutRuntimeStats() {
     const mb = (state.cacheBytes / (1024 * 1024)).toFixed(2);
-    el.lblAboutMeta.textContent = `版次：v2.9.91 Web  |  目前資料來源：${state.sourceName}`;
+    el.lblAboutMeta.textContent = `版次：v2.9.98 Web  |  目前資料來源：${state.sourceName}`;
     el.lblRuntimeStats.textContent = `已索引：${state.folders.length} 個根目錄 / ${state.docs.length.toLocaleString()} 份文件  |  記憶體快取：${mb} MB`;
   }
 
@@ -2269,6 +2416,7 @@
       "• 本版本依需求省略「原圖／原貌預覽」功能，專注於高速全文檢索與多主題文字預覽。\n\n" +
       "【版本更新歷程】\n" +
       "----------------------------------------------------------------------------------\n" +
+      "● v2.9.98 (2026-12-11) - 同步桌機版 v2.9.98 排版與體驗：1) 搜尋完成後不再自動載入第一筆預覽，改為點選後按需載入；2) 預覽視窗支援講者／條列懸掛縮排（padding-left + text-indent）與 [TAB]／2+ 空白橋接雙欄對偶自動對齊網格；3) 大型文件高亮上限與單次片段渲染最佳化。\n" +
       "● v2.9.91 (2026-12-07) - 修正文字預覽並列引文遭誤併為同一行之問題：追蹤累積行末最後兩個可見字元，當上一行已以閉引號接續逗號／頓號／分號收束且下一行以新開口引號起頭時，保留上下並列分行原貌。\n" +
       "● v2.9.76 (2026-12-06) - 調整預覽視窗搜尋關鍵字高亮樣式：命中文字保留主題原色，字框以亮黃填滿（一般命中 #FFFF4D、目前焦點 #FFFF00 搭配橘框）。\n" +
       "● v2.9.64 (2026-12-04) - 全面最佳化搜尋速度與記憶體配置、新增單檔預覽切換快取。\n" +
