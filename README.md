@@ -1,9 +1,9 @@
 <h1>
-  <img src="docs/EasySeeker.png" alt="EasySeeker" width="52" align="absmiddle" />
-  &nbsp;EasySeeker 文書索引系統 v2.9.119
+<img src="docs/EasySeeker.png" alt="EasySeeker" width="52" align="absmiddle" />
+&nbsp;EasySeeker 文書索引系統 v2.9.119
 </h1>
 
-EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Word、PDF、PowerPoint、Excel 與純文字文件，內建多核心磁碟索引引擎、智慧排版文字預覽、造字（EUDC）顯示支援與護眼閱讀主題；同時提供免安裝的純前端 **Web 版（`EasySeeker.html`）**，可直接載入桌機版產生的 `.dat` 索引檔於瀏覽器本機記憶體完成查詢（將 `EasySeeker.html` 下載至本機後亦可完全離線使用）。
+EasySeeker 是一款高速全文檢索與純文字預覽工具，支援 Word、PDF、PowerPoint、Excel 與純文字文件，內建多核心磁碟索引引擎、智慧排版文字預覽、造字（EUDC）顯示支援與護眼閱讀主題；同時提供免安裝的 **簡易 Web 版（`EasySeeker.html`）**，連上網頁並載入桌機版產生的 `.dat` 索引檔，即可直接於瀏覽器中完成查詢。
 
 ## 主要功能
 
@@ -27,7 +27,7 @@ EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Wo
 
 * **彈性版面與護眼主題**：提供 `上下/左右` 雙版面切換（預設左右並列並自動記憶）、8 種護眼底色（預設／牛皮／木紋／淡灰／亞麻／青瓷／豆沙／月藍）、自訂字型快選與可拖曳排序的結果清單。
 
-* **跨平台 Web 版（`EasySeeker.html` v2.9.100）**：單一 HTML 檔免安裝，所有解析與檢索完全在瀏覽器本機記憶體完成，不傳送任何文件至伺服器。
+* **跨平台簡易 Web 版（`EasySeeker.html`）**：開啟網頁免安裝，載入 `.dat` 索引檔後所有解析與檢索皆在瀏覽器本機記憶體完成，不傳送任何文件至伺服器。
 
 ## 系統需求與編譯方式
 
@@ -37,7 +37,7 @@ EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Wo
 
   * 使用內建建置批次檔（如 `buildEasySeeker.bat`）或 `csc.exe` 即可編譯為單一 `.exe` 執行檔（無須額外外掛 DLL）。
 
-* **Web 版（`EasySeeker.html`）**：
+* **簡易 Web 版（`EasySeeker.html`）**：
 
   * 任一現代瀏覽器（Chrome / Edge / Firefox / Safari）直接開啟即可使用。
 
@@ -77,13 +77,13 @@ EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Wo
 
   * 可自由切換忽略重音／全半形與垂直斷行合併等選項。
 
-### 4. Web 版使用方式（`EasySeeker.html`）
+### 4. 簡易 Web 版使用方式（`EasySeeker.html`）
 
-1. 線上開啟 [GitHub Pages Web 版](https://cainkuo-tw.github.io/easyseeker/EasySeeker.html)（需網路載入頁面，所有資料皆於瀏覽器本機記憶體運算，不上傳伺服器），或將單檔 `EasySeeker.html` 下載至本機以瀏覽器直接離線開啟。
+1. 連上 [EasySeeker 簡易 Web 版](https://cainkuo-tw.github.io/easyseeker/EasySeeker.html)（所有資料皆於瀏覽器本機記憶體運算，不上傳伺服器），或直接以瀏覽器開啟本機中的 `EasySeeker.html`。
 
 2. 載入桌機版產生的 `.dat` 索引檔（支援 `DOCIDX03` / `DOCIDX02` / `DOCIDX01`）。
 
-3. 即可進行純本機全文搜尋、欄位排序與多主題文字預覽。
+3. 即可進行全文搜尋、欄位排序與多主題文字預覽。
 
 ## 常用快捷鍵
 
@@ -100,7 +100,7 @@ EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Wo
 
 * **v2.9.119** (2026-12-15)
 
-  * 精簡預覽架構，專注於極速純文字全文檢索與跨平台 Web 純瀏覽器本機查詢（完全免依賴本機 Office）。
+  * 精簡預覽架構，專注於極速純文字全文檢索與跨平台簡易 Web 查詢（完全免依賴本機 Office）。
 
 * **v2.9.118** (2026-12-15)
 
@@ -140,4 +140,4 @@ EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Wo
 
 Copyright © 2026 Cain Kuo (郭建明) `<cain.kuo@gmail.com>`
 
-本專案採用 **GNU General Public License v3.0 (GPLv3)** 開源授權釋出，詳細條款請參閱 [LICENSE](https://www.google.com/search?q=LICENSE)。
+本專案採用 **GNU General Public License v3.0 (GPLv3)** 開源授權釋出，詳細條款請參閱 [LICENSE](LICENSE)。
