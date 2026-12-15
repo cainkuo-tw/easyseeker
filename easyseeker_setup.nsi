@@ -3,7 +3,7 @@
 ; License: GNU General Public License v3.0 (GPLv3)
 ;
 ; Required files in the same directory:
-;   1. EasySeeker2.9.118.exe
+;   1. EasySeeker2.9.119.exe
 ;   2. EasySeeker.html
 ;   3. *.pdf (User Manual PDF)
 ;   4. EasySeeker.ico
@@ -17,8 +17,8 @@ Unicode True
 ; --- Basic Info ---
 !define APP_NAME        "EasySeeker"
 !define APP_SHORT_NAME  "EasySeeker"
-!define APP_VERSION     "2.9.118"
-!define APP_VER_NUM     "2.9.118.0"
+!define APP_VERSION     "2.9.119"
+!define APP_VER_NUM     "2.9.119.0"
 !define APP_SOURCE_EXE  "EasySeeker${APP_VERSION}.exe"
 !define APP_EXE         "EasySeeker.exe"
 !define APP_PUBLISHER   "Cain Kuo"
