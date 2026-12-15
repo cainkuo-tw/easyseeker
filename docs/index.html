@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EasySeeker 文書索引系統 v2.9.118 — 高速離線全文檢索與預覽工具</title>
+  <meta name="description" content="EasySeeker 是一款專為 Windows 設計的高速離線全文檢索與多格式預覽工具，支援 Word、PDF、PowerPoint、Excel 與純文字，並提供免安裝純前端 Web 版。">
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header / Nav */
+    header {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      gap: 16px;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 0.95rem;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .nav-links a:hover {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 56px 0 44px;
+      text-align: center;
+    }
+
+    .hero h1 {
+      margin: 0 0 14px;
+      font-size: clamp(1.85rem, 3.6vw, 2.6rem);
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .hero p {
+      margin: 0 auto 28px;
+      max-width: 720px;
+      color: var(--muted);
+      font-size: 1.06rem;
+    }
+
+    .cta-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.96rem;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-teal {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-teal:hover {
+      background: #115e59;
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-outline:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+    }
+
+    .hero-note {
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Sections */
+    section {
+      padding: 28px 0;
+    }
+
+    .section-title {
+      font-size: 1.4rem;
+      margin: 0 0 18px;
+      padding-left: 12px;
+      border-left: 4px solid var(--primary);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.06rem;
+      color: var(--text);
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* Workflow & Changelog */
+    .split {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+    }
+
+    ul.clean {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    ul.clean li {
+      margin-bottom: 8px;
+    }
+
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.88em;
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+
+    footer {
+      margin-top: 36px;
+      padding: 26px 0 36px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 640px) {
+      .nav-links {
+        display: none;
+      }
+      .hero {
+        padding: 36px 0 28px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <span>EasySeeker</span>
+        <span class="badge">v2.9.118</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#features">主要功能</a>
+        <a href="#usage">使用方式</a>
+        <a href="#changelog">更新歷程</a>
+        <a href="EasySeeker.html">Web 版</a>
+        <a href="https://github.com/cainkuo-tw/easyseeker" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>EasySeeker 文書索引系統</h1>
+      <p>
+        專為 Windows 設計的高速離線全文檢索與多格式預覽工具，支援 Word、PDF、PowerPoint、Excel 與純文字文件；
+        搭配免安裝純前端 <strong>Web 版</strong>，可直接載入桌機版產生的 <code>.dat</code> 索引檔跨平台離線查詢。
+      </p>
+      <div class="cta-group">
+        <a class="btn btn-primary" href="https://github.com/cainkuo-tw/easyseeker/releases/latest" target="_blank" rel="noopener">
+          下載 Windows 版 (Releases)
+        </a>
+        <a class="btn btn-teal" href="EasySeeker.html">
+          開啟 Web 版（免安裝）
+        </a>
+        <a class="btn btn-outline" href="EasySeeker_使用說明書.pdf" target="_blank" rel="noopener">
+          使用說明書 (PDF)
+        </a>
+        <a class="btn btn-outline" href="https://github.com/cainkuo-tw/easyseeker" target="_blank" rel="noopener">
+          GitHub 原始碼
+        </a>
+      </div>
+      <div class="hero-note">
+        授權條款：GNU General Public License v3.0 (GPLv3) ｜ 適用系統：Windows 10 / 11（.NET Framework 4.x）或現代瀏覽器
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title">核心特色</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>多核心高速全文檢索</h3>
+          <p>採用 <code>DOCIDX03</code> 磁碟串流索引格式（向下相容 <code>DOCIDX02</code> / <code>DOCIDX01</code>），支援萬份以上文件毫秒級關鍵字查詢與增量更新。</p>
+        </div>
+        <div class="card">
+          <h3>廣泛文件格式支援</h3>
+          <p>涵蓋 Word (<code>.docx/.doc</code>)、PDF (<code>.pdf</code> 純 C# 中文 CMap 解析)、PowerPoint (<code>.pptx/.ppt</code>)、Excel (<code>.xlsx/.xls</code>) 與純文字檔。</p>
+        </div>
+        <div class="card">
+          <h3>文字／原稿雙模式預覽</h3>
+          <p>文字模式保留縮排、雙欄對偶與分段翻頁；原稿模式透過 Windows 原生 PDF 與本機 Office 高清轉繪，支援關鍵字高亮與反白複製。</p>
+        </div>
+        <div class="card">
+          <h3>Windows 造字與罕見字支援</h3>
+          <p>結果清單與預覽視窗自動支援本機造字（EUDC / <code>.tte</code>）與 CJK 擴展字集補字回退，古籍與專有名詞不變方塊字。</p>
+        </div>
+        <div class="card">
+          <h3>彈性版面與護眼主題</h3>
+          <p>提供 <code>上下/左右</code> 雙版面切換、8 種護眼底色（牛皮／木紋／亞麻／青瓷等）、自訂字型快選、欄位拖曳排序與 <code>Ctrl + ↑/↓</code> 縮放。</p>
+        </div>
+        <div class="card">
+          <h3>跨平台純前端 Web 版</h3>
+          <p>單一 HTML 檔免安裝，所有索引解析與全文搜尋完全在瀏覽器本機記憶體完成，絕不傳送任何文件或索引資料至遠端伺服器。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="usage">
+      <h2 class="section-title">快速上手</h2>
+      <div class="split">
+        <div class="card">
+          <h3>Windows 桌機版</h3>
+          <ul class="clean">
+            <li>前往 <a href="https://github.com/cainkuo-tw/easyseeker/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> 下載安裝檔（<code>EasySeeker-Setup-v2.9.118.exe</code>）或單檔免安裝版。</li>
+            <li>開啟後切換至「資料與索引」分頁，新增文件資料夾並點擊「建立／更新索引」。</li>
+            <li>回到「搜尋預覽」分頁輸入關鍵字，即可使用 <code>F3</code> / <code>Shift+F3</code> 逐處跳轉命中段落。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Web 離線查詢版</h3>
+          <ul class="clean">
+            <li>直接開啟 <a href="EasySeeker.html">EasySeeker Web 版</a>（支援電腦與行動裝置瀏覽器）。</li>
+            <li>選取桌機版匯出或位於 <code>%LOCALAPPDATA%\EasySeeker\</code> 的 <code>.dat</code> 索引檔。</li>
+            <li>載入後即可進行離線全文檢索、欄位排序、命中導覽與護眼底色切換。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="changelog">
+      <h2 class="section-title">近期版本更新</h2>
+      <div class="card">
+        <ul class="clean">
+          <li><strong>v2.9.118</strong>（2026-12-15）：修正 <code>Ctrl + ↑/↓</code> 依焦點與游標所在區域自動縮放字型；同步 Web 版工具列與快捷鍵體驗。</li>
+          <li><strong>v2.9.116 ~ v2.9.117</strong>：搜尋與預覽工具列統一「｜字型：」標示與分隔線，導覽按鈕改採藍底白字與藍色粗體計數。</li>
+          <li><strong>v2.9.114</strong>：強化 PDF 頁首／頁尾與中文數字頁碼自動過濾，避免跨頁句子遭書眉切斷或縮排中斷。</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      Copyright &copy; 2026 Cain Kuo (郭建明) &lt;<a href="mailto:cain.kuo@gmail.com">cain.kuo@gmail.com</a>&gt; ·
+      Released under <a href="https://github.com/cainkuo-tw/easyseeker/blob/main/LICENSE" target="_blank" rel="noopener">GNU GPLv3</a>
+    </div>
+  </footer>
+</body>
+</html>
