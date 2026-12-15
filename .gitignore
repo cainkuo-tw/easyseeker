@@ -1,0 +1,25 @@
+# Compiled binaries and installers (upload to GitHub Releases instead)
+*.exe
+*.dll
+*.pdb
+*.msi
+
+# EasySeeker index and local user data
+*.dat
+*.idx
+*.cache
+
+# Visual Studio / .NET build artifacts
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# OS & editor temporary files
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.bak
+*.tmp
+*.log
