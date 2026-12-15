@@ -3,7 +3,7 @@
   &nbsp;EasySeeker 文書索引系統 v2.9.119
 </h1>
 
-EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Word、PDF、PowerPoint、Excel 與純文字文件，內建多核心磁碟索引引擎、智慧排版文字預覽、造字（EUDC）顯示支援與護眼閱讀主題；同時提供免安裝的純前端 **Web 版（`EasySeeker.html`）**，可直接載入桌機版產生的 `.dat` 索引檔跨平台離線查詢。
+EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Word、PDF、PowerPoint、Excel 與純文字文件，內建多核心磁碟索引引擎、智慧排版文字預覽、造字（EUDC）顯示支援與護眼閱讀主題；同時提供免安裝的純前端 **Web 版（`EasySeeker.html`）**，可直接載入桌機版產生的 `.dat` 索引檔於瀏覽器本機記憶體完成查詢（將 `EasySeeker.html` 下載至本機後亦可完全離線使用）。
 
 ## 主要功能
 
@@ -79,11 +79,11 @@ EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Wo
 
 ### 4. Web 版使用方式（`EasySeeker.html`）
 
-1. 以瀏覽器開啟 `EasySeeker.html`。
+1. 線上開啟 [GitHub Pages Web 版](https://cainkuo-tw.github.io/easyseeker/EasySeeker.html)（需網路載入頁面，所有資料皆於瀏覽器本機記憶體運算，不上傳伺服器），或將單檔 `EasySeeker.html` 下載至本機以瀏覽器直接離線開啟。
 
 2. 載入桌機版產生的 `.dat` 索引檔（支援 `DOCIDX03` / `DOCIDX02` / `DOCIDX01`）。
 
-3. 即可離線進行全文搜尋、欄位排序與多主題文字預覽。
+3. 即可進行純本機全文搜尋、欄位排序與多主題文字預覽。
 
 ## 常用快捷鍵
 
@@ -100,7 +100,7 @@ EasySeeker 是一款高速離線全文檢索與純文字預覽工具，支援 Wo
 
 * **v2.9.119** (2026-12-15)
 
-  * 精簡預覽架構，專注於極速純文字全文檢索與跨平台 Web 離線查詢（完全免依賴本機 Office）。
+  * 精簡預覽架構，專注於極速純文字全文檢索與跨平台 Web 純瀏覽器本機查詢（完全免依賴本機 Office）。
 
 * **v2.9.118** (2026-12-15)
 
