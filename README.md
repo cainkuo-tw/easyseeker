@@ -3,7 +3,7 @@
 &nbsp;EasySeeker 文書索引系統 v2.9.119
 </h1>
 
-EasySeeker 是一款高速全文檢索與純文字預覽工具，支援 Word、PDF、PowerPoint、Excel 與純文字文件，內建多核心磁碟索引引擎、智慧排版文字預覽、造字（EUDC）顯示支援與護眼閱讀主題；同時提供免安裝的 **簡易 Web 版（`EasySeeker.html`）**，連上網頁並載入桌機版產生的 `.dat` 索引檔，即可直接於瀏覽器中完成查詢。
+EasySeeker 是一款高速全文檢索與純文字預覽工具，支援 Word、PDF、PowerPoint、Excel 與純文字文件，內建多核心磁碟索引引擎、智慧排版文字預覽、造字（EUDC）顯示支援與數種閱讀主題；主要提供windows版本使用，同時也提供免安裝的 **簡易 Web 版（`EasySeeker.html`）**，連上網頁並載入windows版本所產生的 `.dat` 索引檔，即可直接於手機/平板中之瀏覽器進行查詢。
 
 ## 主要功能
 
