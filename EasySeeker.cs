@@ -8152,7 +8152,7 @@ namespace DocSearchSystem
                 {
                     string fullLine = (di < allLines.Length) ? allLines[di] : "";
                     byte al = (di < lineAligns.Length) ? lineAligns[di] : (byte)0;
-                    LogDebug("PREVIEW-INDENT", string.Format("RtfLine[{0}] li={1} hang={2} al={3} fullEm={4} text=\"{5}\"", di, lineLeftIndents[di], (di < lineHangIndents.Length ? lineHangIndents[di] : 0), al, fullEmTwips, fullLine));
+                    LogDebug("PREVIEW-INDENT", string.Format("RtfLine[{0}] li={1} fi={2} hang={3} al={4} fullEm={5} text=\"{6}\"", di, lineLeftIndents[di], (di < lineFirstLineIndents.Length ? lineFirstLineIndents[di] : 0), (di < lineHangIndents.Length ? lineHangIndents[di] : 0), al, fullEmTwips, fullLine));
                 }
                 LogDebug("PREVIEW-INDENT", string.Format("RtfEmit[0] \\pard{0}{1} (f0={2})", firstAlignTag, firstLiStr, fontTable[0]));
 
@@ -15270,6 +15270,9 @@ namespace DocSearchSystem
         private static readonly Regex RxHeaderChinesePageNum = new Regex(@"(?<=^|[\s\t\u3000\-–─—·])[一二三四五六七八九十百千零○〇]{1,6}(?=$|[\s\t\u3000頁])", RegexOptions.Compiled);
         private static readonly Regex RxTabHeaderFooterEnd = new Regex(@"\t[\s\u3000]*([0-9０-９]{1,4}|[一二三四五六七八九十百千零○〇]{1,5})$", RegexOptions.Compiled);
         private static readonly Regex RxTabHeaderFooterStart = new Regex(@"^([0-9０-９]{1,4}|[一二三四五六七八九十百千零○〇]{1,5})[\s\u3000]*\t", RegexOptions.Compiled);
+        // 辨識章節標題與行尾附帶空白頁碼，避免頁首頁尾偵測誤刪正文標題 / Detect section headings and trailing whitespace-separated page numbers so header/footer stripping never deletes headings
+        private static readonly Regex RxPdfSectionHeading = new Regex(@"^([一二三四五六七八九十百千]+[、．.]\s*\S|第[一二三四五六七八九十百千0-9０-９]+[章篇節回課講題部單元]|[（(][一二三四五六七八九十0-9０-９]+[）)]\s*\S)", RegexOptions.Compiled);
+        private static readonly Regex RxTrailingSpacePageNum = new Regex(@"[\s\t\u3000]+([0-9０-９]{1,4}|[一二三四五六七八九十百千零○〇]{1,5})$", RegexOptions.Compiled);
         // 偵測直接數值型 /Length N（非間接參照 N 0 R），用於 O(1) 跳過大型二進位圖片／字型串流 / Match direct integer /Length N for O(1) binary stream skipping
         private static readonly Regex RxDirectStreamLength = new Regex(@"/Length\s+(\d+)(?!\s+\d+\s+R\b)", RegexOptions.Compiled);
         private static readonly Regex RxColonMultiNewline = new Regex(@"：[ \t]*(\r?\n[ \t]*){2,}", RegexOptions.Compiled);
@@ -15989,56 +15992,162 @@ namespace DocSearchSystem
             return RxTabHeaderFooterEnd.IsMatch(trimmed) || RxTabHeaderFooterStart.IsMatch(trimmed);
         }
 
+        private static bool IsLikelyPdfSectionHeading(string trimmed)
+        {
+            if (string.IsNullOrEmpty(trimmed) || trimmed.IndexOf('\t') >= 0) return false;
+            if (RxTrailingSpacePageNum.IsMatch(trimmed)) return false;
+            return RxPdfSectionHeading.IsMatch(trimmed);
+        }
+
+        private static bool EndsWithPdfBodyPunctuation(string trimmed)
+        {
+            if (string.IsNullOrEmpty(trimmed)) return false;
+            char last = trimmed[trimmed.Length - 1];
+            return last == '。' || last == '！' || last == '？' || last == '；' || last == '：' ||
+                   last == '，' || last == '、' || last == '」' || last == '』' || last == '…' ||
+                   last == '.' || last == '!' || last == '?' || last == ';' || last == ':';
+        }
+
+        private static float ComputePdfDocBodyFontPt(List<List<StyledTextSegment>> pages)
+        {
+            if (pages == null || pages.Count == 0) return 0f;
+            Dictionary<int, int> hist = new Dictionary<int, int>();
+            for (int p = 0; p < pages.Count; p++)
+            {
+                List<StyledTextSegment> segs = pages[p];
+                if (segs == null) continue;
+                for (int s = 0; s < segs.Count; s++)
+                {
+                    StyledTextSegment seg = segs[s];
+                    if (seg.FontSizePt <= 1.0f || string.IsNullOrEmpty(seg.Text)) continue;
+                    int nonWs = 0;
+                    string txt = seg.Text;
+                    for (int k = 0; k < txt.Length; k++)
+                        if (!char.IsWhiteSpace(txt[k])) nonWs++;
+                    if (nonWs == 0) continue;
+                    int key = (int)Math.Round(seg.FontSizePt * 2.0f);
+                    int cnt;
+                    hist.TryGetValue(key, out cnt);
+                    hist[key] = cnt + nonWs;
+                }
+            }
+            int bestKey = 0, bestCount = -1;
+            foreach (var kv in hist)
+            {
+                if (kv.Value > bestCount) { bestCount = kv.Value; bestKey = kv.Key; }
+            }
+            return (bestKey > 0) ? (bestKey / 2.0f) : 0f;
+        }
+
         private static void StripRepeatedPdfHeadersAndFooters(List<List<StyledTextSegment>> pages)
         {
-            // 最多掃描兩輪，可同時移除「頁首標題＋頁碼」各佔一行的情況
+            float docBodyFontPt = ComputePdfDocBodyFontPt(pages);
+
+            // 最多掃描兩輪，可同時移除「頁首標題＋頁碼」各佔一行的情況，並結合字級、頁碼間隔與標題結構避免誤刪章節標題與單行短頁內文
+            // Run at most two passes to remove header title + page number pairs while guarding against false positives via font size, page cadence, heading structure, and single-line page deduplication
             for (int round = 0; round < 2; round++)
             {
-                Dictionary<string, int> firstKeyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-                Dictionary<string, int> lastKeyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+                Dictionary<string, List<int>> keyPages = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+                Dictionary<string, float> keyMinFont = new Dictionary<string, float>(StringComparer.Ordinal);
+
+                Action<string, float, int> recordEdgeKey = (line, fontPt, pageIdx) =>
+                {
+                    if (string.IsNullOrEmpty(line) || line.Length > 45) return;
+                    string key = NormalizeHeaderFooterKey(line);
+                    if (key.Length == 0) return;
+
+                    List<int> pList;
+                    if (!keyPages.TryGetValue(key, out pList))
+                    {
+                        pList = new List<int>();
+                        keyPages[key] = pList;
+                    }
+                    // 同一頁若首行與末行為同一行（單行短頁），同一頁只計數一次，避免自己與自己配對被誤刪 / Deduplicate same-page hits so a 1-line page never self-counts as >= 2 occurrences
+                    if (pList.Count == 0 || pList[pList.Count - 1] != pageIdx)
+                        pList.Add(pageIdx);
+
+                    if (fontPt > 1.0f)
+                    {
+                        float prevMin;
+                        if (!keyMinFont.TryGetValue(key, out prevMin) || fontPt < prevMin)
+                            keyMinFont[key] = fontPt;
+                    }
+                };
 
                 for (int p = 0; p < pages.Count; p++)
                 {
-                    string firstLn = GetEdgeNonEmptyLine(pages[p], true);
-                    string lastLn = GetEdgeNonEmptyLine(pages[p], false);
-                    if (!string.IsNullOrEmpty(firstLn) && firstLn.Length <= 45)
-                    {
-                        string fk = NormalizeHeaderFooterKey(firstLn);
-                        if (fk.Length > 0) { int c; firstKeyCounts.TryGetValue(fk, out c); firstKeyCounts[fk] = c + 1; }
-                    }
-                    if (!string.IsNullOrEmpty(lastLn) && lastLn.Length <= 45)
-                    {
-                        string lk = NormalizeHeaderFooterKey(lastLn);
-                        if (lk.Length > 0) { int c; lastKeyCounts.TryGetValue(lk, out c); lastKeyCounts[lk] = c + 1; }
-                    }
+                    float firstPt, lastPt;
+                    string firstLn = GetEdgeNonEmptyLineInfo(pages[p], true, out firstPt);
+                    string lastLn = GetEdgeNonEmptyLineInfo(pages[p], false, out lastPt);
+                    recordEdgeKey(firstLn, firstPt, p);
+                    recordEdgeKey(lastLn, lastPt, p);
                 }
 
                 HashSet<string> repeatedEdges = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var kv in firstKeyCounts)
+                foreach (var kv in keyPages)
                 {
-                    int other;
-                    lastKeyCounts.TryGetValue(kv.Key, out other);
-                    if (kv.Value + other >= 2) repeatedEdges.Add(kv.Key);
+                    List<int> pList = kv.Value;
+                    if (pList.Count < 2) continue;
+
+                    bool cadenceMatch = false;
+                    if (pages.Count <= 4)
+                    {
+                        cadenceMatch = true;
+                    }
+                    else
+                    {
+                        for (int idx = 1; idx < pList.Count; idx++)
+                        {
+                            int gap = pList[idx] - pList[idx - 1];
+                            if (gap <= 2 || (pList.Count >= 3 && gap <= 4))
+                            {
+                                cadenceMatch = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (cadenceMatch)
+                        repeatedEdges.Add(kv.Key);
                 }
-                foreach (var kv in lastKeyCounts)
+
+                Func<string, float, bool> shouldStripEdge = (edgeLn, edgePt) =>
                 {
-                    int other;
-                    firstKeyCounts.TryGetValue(kv.Key, out other);
-                    if (kv.Value + other >= 2) repeatedEdges.Add(kv.Key);
-                }
+                    if (string.IsNullOrEmpty(edgeLn)) return false;
+                    if (IsPdfPageNumberLine(edgeLn) || IsTabSeparatedHeaderFooterLine(edgeLn)) return true;
+
+                    string key = NormalizeHeaderFooterKey(edgeLn);
+                    if (!repeatedEdges.Contains(key)) return false;
+
+                    // 1. 絕不移除含句末標點之正文句子 / Never strip prose lines ending with sentence punctuation
+                    if (EndsWithPdfBodyPunctuation(edgeLn)) return false;
+
+                    // 2. 絕不移除明顯大於全書主體字級的章節大標題 / Never strip large-font chapter titles above body font size
+                    if (docBodyFontPt > 1.0f && edgePt > 1.0f && edgePt >= docBodyFontPt + 1.0f) return false;
+
+                    // 3. 若同名文字在其他頁以小字書眉存在，不可誤刪字級明顯較大的正文章題 / Never strip a larger-font heading matching a small-font running header
+                    float minKeyPt;
+                    if (edgePt > 1.0f && keyMinFont.TryGetValue(key, out minKeyPt) && minKeyPt > 1.0f && edgePt >= minKeyPt + 1.5f) return false;
+
+                    // 4. 保護正常正文字級（或略大字級）的編號章節小標（如「一、前言」） / Protect body-sized numbered section headings (e.g., "一、前言")
+                    if (IsLikelyPdfSectionHeading(edgeLn) && (docBodyFontPt <= 1.0f || edgePt <= 1.0f || edgePt >= docBodyFontPt - 0.8f)) return false;
+
+                    return true;
+                };
 
                 bool removedAny = false;
                 for (int p = 0; p < pages.Count; p++)
                 {
-                    string firstLn = GetEdgeNonEmptyLine(pages[p], true);
-                    if (!string.IsNullOrEmpty(firstLn) && (repeatedEdges.Contains(NormalizeHeaderFooterKey(firstLn)) || IsPdfPageNumberLine(firstLn) || IsTabSeparatedHeaderFooterLine(firstLn)))
+                    float firstPt;
+                    string firstLn = GetEdgeNonEmptyLineInfo(pages[p], true, out firstPt);
+                    if (shouldStripEdge(firstLn, firstPt))
                     {
                         RemoveEdgeNonEmptyLine(pages[p], true);
                         removedAny = true;
                     }
 
-                    string lastLn = GetEdgeNonEmptyLine(pages[p], false);
-                    if (!string.IsNullOrEmpty(lastLn) && (repeatedEdges.Contains(NormalizeHeaderFooterKey(lastLn)) || IsPdfPageNumberLine(lastLn) || IsTabSeparatedHeaderFooterLine(lastLn)))
+                    float lastPt;
+                    string lastLn = GetEdgeNonEmptyLineInfo(pages[p], false, out lastPt);
+                    if (shouldStripEdge(lastLn, lastPt))
                     {
                         RemoveEdgeNonEmptyLine(pages[p], false);
                         removedAny = true;
@@ -16056,19 +16165,179 @@ namespace DocSearchSystem
 
         private static string GetEdgeNonEmptyLine(List<StyledTextSegment> segs, bool fromStart)
         {
+            float unusedPt;
+            return GetEdgeNonEmptyLineInfo(segs, fromStart, out unusedPt);
+        }
+
+        private static string GetEdgeNonEmptyLineInfo(List<StyledTextSegment> segs, bool fromStart, out float edgeFontPt)
+        {
+            edgeFontPt = 0f;
             if (segs == null || segs.Count == 0) return null;
-            StringBuilder full = new StringBuilder();
-            for (int i = 0; i < segs.Count; i++) if (!string.IsNullOrEmpty(segs[i].Text)) full.Append(segs[i].Text);
-            string[] lines = full.ToString().Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
+
+            List<string> lineTexts = new List<string>();
+            List<Dictionary<int, int>> lineSizeWeights = new List<Dictionary<int, int>>();
+            StringBuilder curLineSb = new StringBuilder();
+            Dictionary<int, int> curWeights = new Dictionary<int, int>();
+
+            for (int i = 0; i < segs.Count; i++)
+            {
+                string txt = segs[i].Text;
+                if (string.IsNullOrEmpty(txt)) continue;
+                int szKey = (segs[i].FontSizePt > 1.0f) ? (int)Math.Round(segs[i].FontSizePt * 2.0f) : 0;
+                for (int k = 0; k < txt.Length; k++)
+                {
+                    char c = txt[k];
+                    if (c == '\r')
+                    {
+                        if (k + 1 < txt.Length && txt[k + 1] == '\n') k++;
+                        lineTexts.Add(curLineSb.ToString().Trim());
+                        lineSizeWeights.Add(curWeights);
+                        curLineSb.Clear();
+                        curWeights = new Dictionary<int, int>();
+                    }
+                    else if (c == '\n')
+                    {
+                        lineTexts.Add(curLineSb.ToString().Trim());
+                        lineSizeWeights.Add(curWeights);
+                        curLineSb.Clear();
+                        curWeights = new Dictionary<int, int>();
+                    }
+                    else
+                    {
+                        curLineSb.Append(c);
+                        if (szKey > 0 && !char.IsWhiteSpace(c))
+                        {
+                            int cnt;
+                            curWeights.TryGetValue(szKey, out cnt);
+                            curWeights[szKey] = cnt + 1;
+                        }
+                    }
+                }
+            }
+            lineTexts.Add(curLineSb.ToString().Trim());
+            lineSizeWeights.Add(curWeights);
+
+            int hitIdx = -1;
             if (fromStart)
             {
-                for (int i = 0; i < lines.Length; i++) { string t = lines[i].Trim(); if (t.Length > 0) return t; }
+                for (int i = 0; i < lineTexts.Count; i++) { if (lineTexts[i].Length > 0) { hitIdx = i; break; } }
             }
             else
             {
-                for (int i = lines.Length - 1; i >= 0; i--) { string t = lines[i].Trim(); if (t.Length > 0) return t; }
+                for (int i = lineTexts.Count - 1; i >= 0; i--) { if (lineTexts[i].Length > 0) { hitIdx = i; break; } }
             }
-            return null;
+            if (hitIdx < 0) return null;
+
+            Dictionary<int, int> weights = lineSizeWeights[hitIdx];
+            int bestKey = 0, bestCnt = -1;
+            foreach (var kv in weights)
+            {
+                if (kv.Value > bestCnt || (kv.Value == bestCnt && kv.Key > bestKey))
+                {
+                    bestCnt = kv.Value;
+                    bestKey = kv.Key;
+                }
+            }
+            if (bestKey > 0) edgeFontPt = bestKey / 2.0f;
+            return lineTexts[hitIdx];
+        }
+
+        private static void TrimLeadingBlankLines(List<StyledTextSegment> segs)
+        {
+            if (segs == null || segs.Count == 0) return;
+            while (true)
+            {
+                bool lineHasContent = false;
+                int endSeg = -1;
+                int endNlPos = -1;
+                for (int i = 0; i < segs.Count; i++)
+                {
+                    string txt = segs[i].Text;
+                    if (string.IsNullOrEmpty(txt)) continue;
+                    int nl = txt.IndexOf('\n');
+                    int checkEnd = (nl >= 0) ? nl : txt.Length;
+                    for (int k = 0; k < checkEnd; k++)
+                    {
+                        if (!char.IsWhiteSpace(txt[k])) { lineHasContent = true; break; }
+                    }
+                    if (lineHasContent) break;
+                    if (nl >= 0) { endSeg = i; endNlPos = nl; break; }
+                }
+                // 僅清除「\n 之前完全不含任何可見字元」的前導純空行；絕不剝除正文行的前導縮排空白 / Only strip leading blank lines with zero non-whitespace chars before \n; preserve all indentation on content lines
+                if (lineHasContent || endSeg < 0) break;
+                for (int i = 0; i < endSeg; i++) segs[i].Text = "";
+                segs[endSeg].Text = segs[endSeg].Text.Substring(endNlPos + 1);
+            }
+        }
+
+        private static void TrimTrailingExtraBlankLines(List<StyledTextSegment> segs)
+        {
+            if (segs == null || segs.Count == 0) return;
+            int lastVisSeg = -1;
+            int lastVisPos = -1;
+            for (int i = segs.Count - 1; i >= 0 && lastVisSeg < 0; i--)
+            {
+                string txt = segs[i].Text;
+                if (string.IsNullOrEmpty(txt)) continue;
+                for (int k = txt.Length - 1; k >= 0; k--)
+                {
+                    if (!char.IsWhiteSpace(txt[k]))
+                    {
+                        lastVisSeg = i;
+                        lastVisPos = k;
+                        break;
+                    }
+                }
+            }
+            if (lastVisSeg < 0)
+            {
+                for (int i = 0; i < segs.Count; i++) segs[i].Text = "";
+                return;
+            }
+
+            // 檢查最後一個可見字元之後是否已有換行結束符，保留最多一個換行以維持頁尾分隔並消除多餘空行 / Keep at most one trailing newline after the last non-whitespace char so cross-page continuation is not blocked by blank lines
+            bool sawFirstNewline = false;
+            bool needStripAfterNewline = false;
+            for (int i = lastVisSeg; i < segs.Count; i++)
+            {
+                string txt = segs[i].Text;
+                if (string.IsNullOrEmpty(txt)) continue;
+                int startK = (i == lastVisSeg) ? (lastVisPos + 1) : 0;
+                for (int k = startK; k < txt.Length; k++)
+                {
+                    char c = txt[k];
+                    if (!sawFirstNewline)
+                    {
+                        if (c == '\n') sawFirstNewline = true;
+                    }
+                    else
+                    {
+                        needStripAfterNewline = true;
+                        break;
+                    }
+                }
+                if (needStripAfterNewline) break;
+            }
+            if (!needStripAfterNewline) return;
+
+            bool keptNewline = false;
+            for (int i = lastVisSeg; i < segs.Count; i++)
+            {
+                string txt = segs[i].Text;
+                if (string.IsNullOrEmpty(txt)) continue;
+                if (keptNewline)
+                {
+                    segs[i].Text = "";
+                    continue;
+                }
+                int startK = (i == lastVisSeg) ? (lastVisPos + 1) : 0;
+                int nl = txt.IndexOf('\n', startK);
+                if (nl >= 0)
+                {
+                    segs[i].Text = txt.Substring(0, nl + 1);
+                    keptNewline = true;
+                }
+            }
         }
 
         private static void RemoveEdgeNonEmptyLine(List<StyledTextSegment> segs, bool fromStart)
@@ -16093,9 +16362,10 @@ namespace DocSearchSystem
                         }
                         foundNonEmpty = true;
                     }
-                    if (nl >= 0) { segs[i].Text = txt.Substring(nl + 1); return; }
+                    if (nl >= 0) { segs[i].Text = txt.Substring(nl + 1); break; }
                     segs[i].Text = "";
                 }
+                TrimLeadingBlankLines(segs);
             }
             else
             {
@@ -16104,10 +16374,10 @@ namespace DocSearchSystem
                 {
                     string txt = segs[i].Text;
                     if (string.IsNullOrEmpty(txt)) continue;
-                    string trimmedEnd = txt.TrimEnd('\r', '\n');
-                    int lastNl = trimmedEnd.LastIndexOf('\n');
                     if (!foundNonEmpty)
                     {
+                        string trimmedEnd = txt.TrimEnd('\r', '\n');
+                        int lastNl = trimmedEnd.LastIndexOf('\n');
                         string tail = (lastNl >= 0) ? trimmedEnd.Substring(lastNl + 1) : trimmedEnd;
                         if (string.IsNullOrWhiteSpace(tail))
                         {
@@ -16115,10 +16385,18 @@ namespace DocSearchSystem
                             continue;
                         }
                         foundNonEmpty = true;
+                        if (lastNl >= 0) { segs[i].Text = trimmedEnd.Substring(0, lastNl + 1); break; }
+                        segs[i].Text = "";
                     }
-                    if (lastNl >= 0) { segs[i].Text = trimmedEnd.Substring(0, lastNl + 1); return; }
-                    segs[i].Text = "";
+                    else
+                    {
+                        // 已進入目標末行跨區段刪除階段：嚴禁先 TrimEnd 抹除前一行結尾換行符，否則會連帶誤刪整段前文 / Once inside target edge line removal, NEVER TrimEnd across segments or the previous line's trailing newline would be lost and wipe the entire preceding line
+                        int nlInPrev = txt.LastIndexOf('\n');
+                        if (nlInPrev >= 0) { segs[i].Text = txt.Substring(0, nlInPrev + 1); break; }
+                        segs[i].Text = "";
+                    }
                 }
+                TrimTrailingExtraBlankLines(segs);
             }
         }
 
@@ -18036,7 +18314,7 @@ namespace DocSearchSystem
             if (string.IsNullOrEmpty(dec)) return;
             double px, py, effFs; bool totRot90; int totRotSign;
             TransformPdfTextMetrics(curX, curY, tmA, tmB, tmScale, ctmA, ctmB, ctmC, ctmD, ctmE, ctmF, currentFontSize, out px, out py, out effFs, out totRot90, out totRotSign);
-            if (artifactDepth > 0 || IsMarginHeaderOrFooter(dec, px, py, totRot90, totRotSign, effFs)) return;
+            if (artifactDepth > 0 || IsMarginHeaderOrFooter(dec, px, py, totRot90, totRotSign, effFs, pageIsRotatedPlusY)) return;
 
             bool isWhitespaceOnly = true;
             for (int k = 0; k < dec.Length; k++)
@@ -18370,18 +18648,28 @@ namespace DocSearchSystem
             totRotSign = (totB >= 0.0) ? 1 : -1;
         }
 
-        private static bool IsMarginHeaderOrFooter(string dec, double pageX, double pageY, bool isRotated90, int rotSign, double effFs)
+        private static bool IsMarginHeaderOrFooter(string dec, double pageX, double pageY, bool isRotated90, int rotSign, double effFs, bool pageIsRotatedPlusY)
         {
             if (string.IsNullOrWhiteSpace(dec)) return false;
             string t = dec.Trim();
-            if (isRotated90 && rotSign > 0)
+            if (isRotated90 && rotSign > 0 && pageIsRotatedPlusY)
             {
-                // 90 度旋轉橫頁頂端邊界（X < 45pt 且字級 <= 11.5pt）常為頁首標題與頁碼（如「哥斯大黎加」、「八」）
-                if (pageX < 45.0 && effFs <= 11.5 && t.Length <= 30) return true;
+                // 僅在確認為 +90° 沿 +Y 推進頁面時濾除頂端邊界（X < 45pt 且字級 <= 11.5pt），並保護含句尾標點正文或章節標題 / Only filter +90deg +Y top margin (X < 45pt, font <= 11.5pt) when page flows along +Y, protecting body sentences & section headings
+                if (pageX < 45.0 && effFs <= 11.5 && t.Length <= 30)
+                {
+                    if (!IsPdfPageNumberLine(t) && (EndsWithPdfBodyPunctuation(t) || IsLikelyPdfSectionHeading(t)))
+                        return false;
+                    return true;
+                }
                 return false;
             }
-            // 一般頁面底部頁碼（Y < 58pt）或頂部極小字頁首（Y > 780pt 且字級 <= 10.5pt）
-            if (!isRotated90 && pageY > 780.0 && effFs <= 10.5 && t.Length <= 40) return true;
+            // 一般頁面底部頁碼（Y < 58pt）或頂部極小字頁首（Y > 780pt 且字級 <= 10.5pt），同樣保護正文句尾標點與章節標題 / Non-rotated footer page numbers (Y < 58pt) or tiny top running headers (Y > 780pt, font <= 10.5pt), while protecting body prose & headings
+            if (!isRotated90 && pageY > 780.0 && effFs <= 10.5 && t.Length <= 40)
+            {
+                if (!IsPdfPageNumberLine(t) && (EndsWithPdfBodyPunctuation(t) || IsLikelyPdfSectionHeading(t)))
+                    return false;
+                return true;
+            }
             if (pageY >= 58.0 || effFs > 11.5) return false;
             if (t.Length == 0 || t.Length > 4) return false;
             for (int k = 0; k < t.Length; k++)
@@ -18468,7 +18756,7 @@ namespace DocSearchSystem
             lastRawX = rawX;
             lastRawY = rawY;
             // 頁緣小字（頁首／頁尾／頁碼）不得覆寫已預掃描或校正後之正文頁面邊界 / Prevent margin headers/footers/page numbers from polluting body page bounds
-            bool isMarginBoundCandidate = (isRotated90 && rotSign > 0)
+            bool isMarginBoundCandidate = (isRotated90 && rotSign > 0 && pageIsRotatedPlusY)
                 ? (curX < 45.0 && fontSize <= 11.5)
                 : ((!isRotated90 && curY > 780.0 && fontSize <= 10.5) || (curY < 58.0 && fontSize <= 11.5));
             if (!isMarginBoundCandidate)
