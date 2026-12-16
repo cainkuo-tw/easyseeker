@@ -175,10 +175,10 @@
   }
   .combo-drop-btn:hover { background: var(--btn-hover); color: var(--text-primary); }
   .combo-dropdown {
-    position: absolute; top: calc(100% + 2px); left: 0; min-width: 100%; width: max-content; max-width: 560px;
+    position: fixed; top: 0; left: 0; min-width: 180px; width: max-content; max-width: calc(100vw - 16px);
     max-height: 320px; overflow-y: auto; background: var(--surface-bg);
     border: 1px solid var(--border-strong); border-radius: 5px;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14); z-index: 200; display: none;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16); z-index: 240; display: none;
   }
   .combo-dropdown.open { display: block; }
   .combo-item {
@@ -191,6 +191,7 @@
   .keyword-grip {
     width: 10px; height: 28px; cursor: ew-resize; display: inline-flex;
     align-items: center; justify-content: center; flex-shrink: 0; margin-right: 4px;
+    touch-action: none;
   }
   .keyword-grip-dots {
     width: 6px; height: 14px;
@@ -201,7 +202,7 @@
     background-image: radial-gradient(var(--primary) 1.3px, transparent 1.3px);
   }
 
-  /* v2.9.119 Compact Toolbar, Blue-White Nav Buttons, Popovers & Bottom Status */
+  /* v2.9.118 Compact Toolbar, Blue-White Nav Buttons, Popovers & Bottom Status */
   .toolbar-compact {
     background: var(--toolbar-bg);
     border-bottom: 1px solid var(--border-subtle);
@@ -254,11 +255,14 @@
     position: fixed; z-index: 230; display: none;
     background: var(--surface-bg); border: 1px solid var(--border-strong);
     border-radius: 6px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
-    padding: 10px 12px; min-width: 340px; max-width: calc(100vw - 16px);
+    padding: 10px 12px; min-width: 0; width: min(360px, calc(100vw - 16px)); max-width: calc(100vw - 16px);
   }
   .opts-popover.open { display: flex; flex-direction: column; gap: 8px; }
   .opts-popover-row {
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .btn-local-fonts {
+    display: none; height: 24px; padding: 0 7px; font-size: 11.5px;
   }
 
   .bottom-status-bar {
@@ -281,7 +285,7 @@
     height: 6px; background: var(--splitter-bg); cursor: ns-resize;
     display: flex; align-items: center; justify-content: center;
     border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);
-    flex-shrink: 0;
+    flex-shrink: 0; touch-action: none;
   }
   .split-splitter:hover, .split-splitter.dragging { background: #CBD5E1; }
   .splitter-grip {
@@ -535,9 +539,34 @@
   }
 
   @media (max-width: 820px) {
-    .tab-strip { padding: 4px 6px 0 6px; }
-    .tab-btn { padding: 6px 10px; font-size: 12.5px; }
+    .tab-strip { padding: 4px 6px 0 6px; gap: 4px; min-height: 34px; }
+    .tab-btn { padding: 5px 8px; font-size: 12px; }
+    .tab-strip-right { padding-bottom: 4px; gap: 4px; }
+    .tab-strip-right .btn { height: 25px; padding: 2px 8px; font-size: 12px; }
     .db-badge { display: none; }
+    .toolbar-compact { padding: 5px 6px; }
+    .toolbar-compact .toolbar-row { flex-wrap: wrap; overflow-x: visible; gap: 4px; }
+    #keywordComboWrap { flex: 1 1 150px; min-width: 120px; }
+    #txtKeyword { width: 100% !important; min-width: 0; font-size: 16px !important; height: 30px !important; }
+    .keyword-grip { display: none; }
+    .split-top { min-height: 68px; }
+    .split-bottom { min-height: 110px; }
+    .split-splitter { height: 16px; }
+    .splitter-grip { width: 56px; height: 4px; }
+    .split-container.side-by-side .split-top { min-width: 120px; }
+    .split-container.side-by-side .split-bottom { min-width: 150px; }
+    .split-container.side-by-side .split-splitter { width: 16px; }
+    .split-container.side-by-side .splitter-grip { width: 4px; height: 56px; }
+    .opts-popover-row select { flex: 1 1 130px; width: auto !important; min-width: 0; height: 32px; font-size: 14px; }
+    .combo-item { padding: 9px 12px; font-size: 14px; }
+  }
+  @media (pointer: coarse) {
+    .split-splitter { height: 16px; }
+    .splitter-grip { width: 56px; height: 4px; }
+    .split-container.side-by-side .split-splitter { width: 16px; }
+    .split-container.side-by-side .splitter-grip { width: 4px; height: 56px; }
+    .combo-drop-btn { width: 28px; }
+    .combo-input { padding-right: 30px !important; }
   }
 </style>
 </head>
@@ -565,7 +594,6 @@
         <div class="combo-wrap" id="keywordComboWrap">
           <input type="text" id="txtKeyword" class="combo-input" placeholder="輸入搜尋關鍵字（支援最近 50 筆紀錄）..." style="width:410px;" autocomplete="off">
           <button type="button" class="combo-drop-btn" id="btnKeywordDrop" title="最近搜尋紀錄">▼</button>
-          <div class="combo-dropdown" id="keywordDropdown"></div>
         </div>
         <div class="keyword-grip" id="keywordGrip" title="左右拖曳可調整搜尋輸入框寬度（雙擊還原預設寬度）">
           <div class="keyword-grip-dots"></div>
@@ -590,7 +618,7 @@
       </div>
 
       <!-- Splitter -->
-      <div class="split-splitter" id="splitDivider" title="拖曳調整結果清單與預覽視窗比例">
+      <div class="split-splitter" id="splitDivider" title="拖曳調整結果清單與預覽視窗比例（雙擊快速切換緊湊／均衡比例）">
         <div class="splitter-grip"></div>
       </div>
 
@@ -635,6 +663,7 @@
         </div>
         <div class="toolbar-row">
           <button type="button" class="btn btn-success" id="btnChooseDat">選擇 .dat 檔案...</button>
+          <button type="button" class="btn" id="btnClearDatCache" title="清除瀏覽器記住的 .dat 索引快取">清除已記住快取</button>
         </div>
       </div>
       <div class="toolbar-row" style="margin-top:10px; gap:12px;">
@@ -731,6 +760,9 @@
   </div>
 </div>
 
+<!-- Keyword History Dropdown -->
+<div class="combo-dropdown" id="keywordDropdown"></div>
+
 <!-- List Display Options Popover -->
 <div class="opts-popover" id="listOptsPopover">
   <div class="opts-popover-row">
@@ -739,6 +771,7 @@
     <select id="cmbListFontSize" style="width:56px;"></select>
     <button type="button" class="btn btn-icon" id="btnListFontMinus" title="縮小清單字型 (Ctrl + 滾輪向下 / Ctrl + ↓)">−</button>
     <button type="button" class="btn btn-icon" id="btnListFontPlus" title="放大清單字型 (Ctrl + 滾輪向上 / Ctrl + ↑)">+</button>
+    <button type="button" class="btn btn-local-fonts" id="btnLoadLocalFontsList" title="從本機讀取已安裝的系統字型">載入本機字型</button>
   </div>
   <div class="opts-popover-row">
     <span class="lbl-sec">字型快選:</span>
@@ -758,6 +791,7 @@
     <select id="cmbPreviewFontSize" style="width:64px;"></select>
     <button type="button" class="btn btn-icon" id="btnPreviewFontMinus" title="縮小預覽字型 (Ctrl + 滾輪向下 / Ctrl + ↓)">−</button>
     <button type="button" class="btn btn-icon" id="btnPreviewFontPlus" title="放大預覽字型 (Ctrl + 滾輪向上 / Ctrl + ↑)">+</button>
+    <button type="button" class="btn btn-local-fonts" id="btnLoadLocalFontsPreview" title="從本機讀取已安裝的系統字型">載入本機字型</button>
   </div>
   <div class="opts-popover-row">
     <span class="lbl-sec">字型快選:</span>
@@ -828,15 +862,19 @@
 
   const FONT_OPTIONS = [
     "自動 (原檔字型 / 預設)",
+    "系統黑體 (Sans-Serif)",
+    "系統明體 / 襯線 (Serif)",
+    "標楷體 / 楷書",
     "微軟正黑體",
     "新細明體",
     "標楷體",
     "Noto Sans TC",
     "Noto Serif TC",
     "PingFang TC",
-    "MingLiU",
+    "等寬字型 (Monospace)",
     "DFKai-SB",
     "PMingLiU",
+    "MingLiU",
     "Consolas",
     "Georgia",
     "Segoe UI"
@@ -853,6 +891,9 @@
   };
 
   const SETTINGS_KEY = "easyseeker_web_settings_v2991";
+  const DAT_DB_NAME = "EasySeekerWebDB";
+  const DAT_STORE = "datCache";
+  const DAT_KEY = "lastDat";
   const MAX_HISTORY = 50;
   const MAX_CACHE_BYTES = 256 * 1024 * 1024; // 256 MB safe browser RAM cache
 
@@ -941,6 +982,9 @@
     listOptsPopover: $("listOptsPopover"),
     btnPreviewDisplayOpts: $("btnPreviewDisplayOpts"),
     previewOptsPopover: $("previewOptsPopover"),
+    btnLoadLocalFontsList: $("btnLoadLocalFontsList"),
+    btnLoadLocalFontsPreview: $("btnLoadLocalFontsPreview"),
+    btnClearDatCache: $("btnClearDatCache"),
     btnPrevMatch: $("btnPrevMatch"),
     btnNextMatch: $("btnNextMatch"),
     btnWinExpandPrev: $("btnWinExpandPrev"),
@@ -1075,11 +1119,50 @@
     return "#334155";
   }
 
-  function mapFontCss(name) {
-    if (!name || name === "自動 (原檔字型 / 預設)" || name === "自動") {
-      return '"Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", system-ui, sans-serif';
+  // 隨選載入線上繁中 Webfont（手機系統內建缺少楷書／明體時自動補齊字型顯示） / On-demand Traditional Chinese webfonts for mobile browsers
+  const loadedWebFonts = new Set();
+  function ensureWebFontLoaded(fontName) {
+    if (!fontName || typeof navigator !== "undefined" && navigator.onLine === false) return;
+    let spec = null;
+    if (fontName === "標楷體" || fontName === "標楷體 / 楷書" || fontName === "DFKai-SB") {
+      spec = { key: "LXGW+WenKai+TC", href: "https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" };
+    } else if (fontName === "新細明體" || fontName === "系統明體 / 襯線 (Serif)" || fontName === "Noto Serif TC" || fontName === "PMingLiU" || fontName === "MingLiU") {
+      spec = { key: "Noto+Serif+TC", href: "https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap" };
+    } else if (fontName === "Noto Sans TC") {
+      spec = { key: "Noto+Sans+TC", href: "https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" };
     }
-    return `"${name.replace(/"/g, "")}", "Microsoft JhengHei UI", "Noto Sans TC", sans-serif`;
+    if (!spec || loadedWebFonts.has(spec.key)) return;
+    loadedWebFonts.add(spec.key);
+    try {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = spec.href;
+      document.head.appendChild(link);
+    } catch (e) {}
+  }
+
+  // 跨平台字型回退鏈（讓桌機、macOS、Android 與 iOS 皆能呈現明顯字型差異） / Cross-platform CSS font stacks for Windows, macOS, Android & iOS
+  function mapFontCss(name) {
+    ensureWebFontLoaded(name);
+    if (!name || name === "自動 (原檔字型 / 預設)" || name === "自動") {
+      return '"Microsoft JhengHei UI", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", system-ui, -apple-system, sans-serif';
+    }
+    if (name === "標楷體" || name === "標楷體 / 楷書" || name === "DFKai-SB") {
+      return '"DFKai-SB", "標楷體", "BiauKai", "BiauKaiTC", "Kaiti TC", "STKaiti", "KaiTi", "LXGW WenKai TC", "TW-Kai", "Noto Serif CJK TC", "Noto Serif TC", "Songti TC", serif';
+    }
+    if (name === "新細明體" || name === "PMingLiU" || name === "MingLiU" || name === "系統明體 / 襯線 (Serif)" || name === "Noto Serif TC") {
+      return '"PMingLiU", "新細明體", "MingLiU", "Songti TC", "STSong", "Noto Serif CJK TC", "Noto Serif TC", Georgia, serif';
+    }
+    if (name === "微軟正黑體" || name === "系統黑體 (Sans-Serif)" || name === "Noto Sans TC" || name === "PingFang TC") {
+      return '"Microsoft JhengHei", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", system-ui, -apple-system, sans-serif';
+    }
+    if (name === "等寬字型 (Monospace)" || name === "Consolas") {
+      return '"Consolas", "Cascadia Mono", "SF Mono", "Menlo", "Noto Sans Mono CJK TC", ui-monospace, monospace';
+    }
+    if (name === "Georgia") {
+      return '"Georgia", "PMingLiU", "Songti TC", "Noto Serif CJK TC", "Noto Serif TC", serif';
+    }
+    return `"${name.replace(/"/g, "")}", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", sans-serif`;
   }
 
   // =========================================================
@@ -1135,7 +1218,7 @@
       if (typeof d.ignoreAccents === "boolean") state.ignoreAccents = d.ignoreAccents;
       if (typeof d.mergeVerticalLines === "boolean") state.mergeVerticalLines = d.mergeVerticalLines;
       if (Array.isArray(d.excludedFormats)) state.excludedFormats = new Set(d.excludedFormats);
-      if (typeof d.splitTopRatio === "number") state.splitTopRatio = Math.max(0.18, Math.min(0.75, d.splitTopRatio));
+      if (typeof d.splitTopRatio === "number") state.splitTopRatio = Math.max(0.12, Math.min(0.82, d.splitTopRatio));
       if (typeof d.splitSideRatio === "number") state.splitSideRatio = Math.max(0.20, Math.min(0.75, d.splitSideRatio));
       if (typeof d.isSideBySide === "boolean") state.isSideBySide = d.isSideBySide;
     } catch (e) {
@@ -1196,8 +1279,100 @@
     }
   }
 
-  async function loadDatFile(file) {
+  // =========================================================
+  // IndexedDB .dat Cache (remember last loaded .dat across visits)
+  // =========================================================
+  function openDatIdb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") { reject(new Error("IndexedDB unavailable")); return; }
+      const req = indexedDB.open(DAT_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DAT_STORE)) db.createObjectStore(DAT_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("IndexedDB open failed"));
+    });
+  }
+
+  async function saveDatToIdb(file) {
+    try {
+      const db = await openDatIdb();
+      const safeBlob = file.slice(0, file.size, "application/octet-stream");
+      const rec = {
+        name: file.name || "EasySeeker_index.dat",
+        size: file.size || 0,
+        lastModified: file.lastModified || Date.now(),
+        savedAt: Date.now(),
+        blob: safeBlob
+      };
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DAT_STORE, "readwrite");
+        tx.objectStore(DAT_STORE).put(rec, DAT_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error("IndexedDB write failed"));
+        tx.onabort = () => reject(tx.error || new Error("IndexedDB write aborted"));
+      });
+      db.close();
+      return true;
+    } catch (e) {
+      logDebug("IDB-SAVE", "無法儲存 .dat 至瀏覽器快取：" + (e && e.message ? e.message : e));
+      return false;
+    }
+  }
+
+  async function loadDatFromIdb() {
+    try {
+      const db = await openDatIdb();
+      const rec = await new Promise((resolve, reject) => {
+        const tx = db.transaction(DAT_STORE, "readonly");
+        const req = tx.objectStore(DAT_STORE).get(DAT_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      if (!rec || !rec.blob) return null;
+      try {
+        return new File([rec.blob], rec.name || "EasySeeker_index.dat", {
+          type: "application/octet-stream",
+          lastModified: rec.lastModified || Date.now()
+        });
+      } catch (fe) {
+        rec.blob.name = rec.name || "EasySeeker_index.dat";
+        return rec.blob;
+      }
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function clearDatFromIdb() {
+    try {
+      const db = await openDatIdb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DAT_STORE, "readwrite");
+        tx.objectStore(DAT_STORE).delete(DAT_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function restoreCachedDatFromIdb() {
+    const cachedFile = await loadDatFromIdb();
+    if (!cachedFile) return false;
+    logDebug("IDB-RESTORE", `偵測到瀏覽器記住的索引檔：${cachedFile.name} (${cachedFile.size} bytes)`);
+    await loadDatFile(cachedFile, { fromIdb: true });
+    return true;
+  }
+
+  async function loadDatFile(file, opts) {
     if (!file) return;
+    const fromIdb = !!(opts && opts.fromIdb);
     const t0 = performance.now();
     el.datProgressFill.style.width = "10%";
     el.lblIndexStatus.textContent = `正在讀取 ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)...`;
@@ -1219,7 +1394,7 @@
       const isLegacy = (magic === "DOCIDX01");
       if (isLegacy && file.size > headerSliceSize) {
         const fullBuf = await file.arrayBuffer();
-        return parseParsedCursor(new BinaryCursor(fullBuf), true, file, t0);
+        return parseParsedCursor(new BinaryCursor(fullBuf), true, file, t0, opts);
       }
 
       // If DOCIDX02 header happens to exceed 64MB, fallback to full buffer if feasible
@@ -1248,7 +1423,7 @@
         if (cur.pos > headerBuf.byteLength - 4096 && headerSliceSize < file.size) {
           const fullBuf = await file.arrayBuffer();
           const fullCur = new BinaryCursor(fullBuf);
-          return parseParsedCursor(fullCur, isLegacy, file, t0);
+          return parseParsedCursor(fullCur, isLegacy, file, t0, opts);
         }
         const filePath = cur.readString();
         const folderRoot = dedup(cur.readString());
@@ -1274,8 +1449,13 @@
         };
       }
 
-      await finishDatLoad(folders, docs, file, t0);
+      await finishDatLoad(folders, docs, file, t0, opts);
     } catch (err) {
+      if (fromIdb) {
+        await clearDatFromIdb();
+        initEmptyState();
+        return;
+      }
       el.datProgressFill.style.width = "0%";
       el.lblIndexStatus.textContent = "載入失敗：" + err.message;
       el.lblSearchStatus.textContent = "載入 .dat 失敗：" + err.message;
@@ -1284,7 +1464,7 @@
     }
   }
 
-  async function parseParsedCursor(cur, isLegacy, file, t0) {
+  async function parseParsedCursor(cur, isLegacy, file, t0, opts) {
     const magic = cur.readString();
     const isV3 = (magic === "DOCIDX03");
     const folderCount = cur.readInt32();
@@ -1322,10 +1502,10 @@
         includedInScope: true
       };
     }
-    await finishDatLoad(folders, docs, file, t0);
+    await finishDatLoad(folders, docs, file, t0, opts);
   }
 
-  async function finishDatLoad(folders, docs, file, t0) {
+  async function finishDatLoad(folders, docs, file, t0, opts) {
     state.datFile = file;
     state.isSampleMode = false;
     state.sourceName = file.name;
@@ -1371,11 +1551,22 @@
     el.datProgressFill.style.width = "100%";
     const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
     rebuildAfterDatasetChange();
+    const fromIdb = !!(opts && opts.fromIdb);
     const msg = `已載入 ${docs.length.toLocaleString()} 份索引文件（${folders.length} 個根目錄，耗時 ${elapsed} 秒）`;
-    el.lblIndexStatus.textContent = msg;
+    el.lblIndexStatus.textContent = fromIdb ? `${msg}（已從瀏覽器快取自動還原）` : msg;
     el.lblSearchStatus.textContent = `已載入 ${docs.length.toLocaleString()} 份索引文件，請輸入關鍵字搜尋`;
     logDebug("DB-LOAD", `${msg}，快取 ${cachedCount} 份 (${(state.cacheBytes / (1024 * 1024)).toFixed(1)} MB)`);
-    showToast(`成功載入 ${file.name}（${docs.length.toLocaleString()} 份文件）`);
+    if (fromIdb) {
+      showToast(`已自動載入上次記住的 ${file.name}（${docs.length.toLocaleString()} 份文件）`);
+    } else {
+      const saved = await saveDatToIdb(file);
+      if (saved) {
+        el.lblIndexStatus.textContent = `${msg}（已記住於瀏覽器快取，下次開啟將自動載入）`;
+      }
+      showToast(saved
+        ? `成功載入 ${file.name}（${docs.length.toLocaleString()} 份文件，已記住快取）`
+        : `成功載入 ${file.name}（${docs.length.toLocaleString()} 份文件）`);
+    }
   }
 
   function initEmptyState() {
@@ -2067,6 +2258,12 @@
   }
 
   function resetPreviewEmpty() {
+    const theme = READING_THEMES[state.previewThemeIndex] || READING_THEMES[0];
+    el.previewPane.style.background = theme.bg;
+    el.previewPane.style.color = theme.fg;
+    el.previewPane.style.fontFamily = mapFontCss(state.previewFontFamily);
+    const pt = state.previewFontSize === "自動" ? 11.5 : Number(state.previewFontSize) || 11.5;
+    el.previewPane.style.fontSize = pt + "pt";
     el.lblMatchInfo.textContent = "0/0";
     el.previewPane.innerHTML = '<div class="preview-empty">請於上方輸入關鍵字搜尋，或直接點選結果清單中的文件以檢視內容。</div>';
     state.currentMatches = [];
@@ -2453,6 +2650,8 @@
       }
       el.cmbPreviewFontFamily.add(new Option(f, f));
     });
+    ensureOption(el.cmbListFontFamily, state.listFontFamily);
+    ensureOption(el.cmbPreviewFontFamily, state.previewFontFamily);
     el.cmbListFontFamily.value = state.listFontFamily;
     el.cmbPreviewFontFamily.value = state.previewFontFamily;
 
@@ -2465,7 +2664,11 @@
     el.cmbPreviewFontSize.value = String(state.previewFontSize);
 
     el.cmbEncoding.value = state.encoding;
-    el.txtKeyword.style.width = state.keywordBoxWidth + "px";
+    if (window.innerWidth > 820) {
+      el.txtKeyword.style.width = state.keywordBoxWidth + "px";
+    } else {
+      el.txtKeyword.style.width = "100%";
+    }
     el.chkIgnoreAccents.checked = state.ignoreAccents;
     el.chkMergeVerticalLines.checked = state.mergeVerticalLines;
 
@@ -2496,9 +2699,46 @@
       btn.textContent = isAuto ? "自動" : (isEmpty ? `預設${i}` : val);
       btn.title = isAuto
         ? "還原預設字型"
-        : (isEmpty ? "點擊設定記憶字型（Shift+點擊或右鍵可修改）" : `套用「${val}」（Shift+點擊或右鍵可修改）`);
+        : (isEmpty
+          ? "點擊設定記憶字型"
+          : `點擊套用「${val}」；再次點擊已啟用鈕、長按、Shift+點擊或右鍵可修改／清除`);
+
+      let longPressTimer = null;
+      let didLongPress = false;
+      let lpStartX = 0;
+      let lpStartY = 0;
+      if (!isAuto) {
+        btn.addEventListener("pointerdown", ev => {
+          if (ev.pointerType === "mouse" && ev.button !== 0) return;
+          didLongPress = false;
+          lpStartX = ev.clientX;
+          lpStartY = ev.clientY;
+          if (longPressTimer) clearTimeout(longPressTimer);
+          longPressTimer = setTimeout(() => {
+            longPressTimer = null;
+            didLongPress = true;
+            openPresetModal(forList, i);
+          }, 500);
+        });
+        btn.addEventListener("pointermove", ev => {
+          if (!longPressTimer) return;
+          if (Math.abs(ev.clientX - lpStartX) > 8 || Math.abs(ev.clientY - lpStartY) > 8) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+          }
+        });
+        const cancelLongPress = () => {
+          if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+        };
+        btn.addEventListener("pointerup", cancelLongPress);
+        btn.addEventListener("pointercancel", cancelLongPress);
+      }
 
       btn.addEventListener("click", ev => {
+        if (didLongPress) {
+          didLongPress = false;
+          return;
+        }
         if (isAuto) {
           if (forList) {
             state.listFontFamily = "微軟正黑體";
@@ -2514,7 +2754,7 @@
           saveSettings();
           return;
         }
-        if (ev.shiftKey || isEmpty) {
+        if (ev.shiftKey || isEmpty || isActive) {
           openPresetModal(forList, i);
         } else {
           if (forList) {
@@ -2549,10 +2789,39 @@
   }
 
   function ensureOption(sel, val) {
+    if (!val) return;
     for (let i = 0; i < sel.options.length; i++) {
       if (sel.options[i].value === val) return;
     }
     sel.add(new Option(val, val));
+  }
+
+  // 若瀏覽器支援 Local Font Access API (Chrome/Edge 桌機版)，允許使用者一鍵載入本機已安裝系統字型 / Load installed system fonts on supported desktop browsers
+  let localFontsLoaded = false;
+  async function loadLocalSystemFonts() {
+    if (typeof window.queryLocalFonts !== "function") {
+      showToast("此瀏覽器不支援讀取本機系統字型（僅 Chrome / Edge 桌機版 HTTPS 或本機環境支援）");
+      return;
+    }
+    try {
+      const list = await window.queryLocalFonts();
+      const set = new Set();
+      for (let i = 0; i < list.length; i++) {
+        if (list[i] && list[i].family) set.add(list[i].family);
+      }
+      const families = Array.from(set).sort((a, b) => a.localeCompare(b, "zh-Hant"));
+      families.forEach(f => {
+        ensureOption(el.cmbListFontFamily, f);
+        ensureOption(el.cmbPreviewFontFamily, f);
+        ensureOption(el.cmbPresetPick, f);
+      });
+      localFontsLoaded = true;
+      el.cmbListFontFamily.value = state.listFontFamily;
+      el.cmbPreviewFontFamily.value = state.previewFontFamily;
+      showToast(`已載入 ${families.length} 種本機系統字型，可從字型下拉選單挑選`);
+    } catch (err) {
+      showToast("無法讀取本機字型（請確認已允許字型存取權限或使用 HTTPS / localhost）");
+    }
   }
 
   function openPresetModal(forList, index) {
@@ -2642,6 +2911,20 @@
     saveSettings();
   }
 
+  function openKeywordDropdown() {
+    state.showAllHistory = false;
+    renderKeywordDropdown();
+    const rect = el.txtKeyword.getBoundingClientRect();
+    const dropW = Math.min(Math.max(rect.width, 200), window.innerWidth - 16);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - dropW - 8));
+    const maxH = Math.max(120, Math.min(320, window.innerHeight - rect.bottom - 12));
+    el.keywordDropdown.style.width = dropW + "px";
+    el.keywordDropdown.style.maxHeight = maxH + "px";
+    el.keywordDropdown.style.left = left + "px";
+    el.keywordDropdown.style.top = (rect.bottom + 2) + "px";
+    el.keywordDropdown.classList.add("open");
+  }
+
   function renderKeywordDropdown() {
     el.keywordDropdown.innerHTML = "";
     if (state.keywordHistory.length === 0) {
@@ -2676,6 +2959,19 @@
       });
       el.keywordDropdown.appendChild(more);
     }
+    const clr = document.createElement("div");
+    clr.className = "combo-item expand-more";
+    clr.style.color = "#B91C1C";
+    clr.textContent = "🗑 清除搜尋紀錄";
+    clr.addEventListener("click", ev => {
+      ev.stopPropagation();
+      state.keywordHistory = [];
+      state.showAllHistory = false;
+      saveSettings();
+      el.keywordDropdown.classList.remove("open");
+      showToast("已清除最近搜尋紀錄");
+    });
+    el.keywordDropdown.appendChild(clr);
   }
 
   // =========================================================
@@ -2800,11 +3096,13 @@
       "本軟體依 GNU General Public License v3.0 (GPLv3) 條款開源釋出（詳見專案 LICENSE 檔案）。\n\n" +
       "【Web 版說明】\n" +
       "• 支援直接載入桌機版 EasySeeker 產生之 .dat 索引檔（DOCIDX03 / DOCIDX02 / DOCIDX01），無需安裝即可跨平台檢索與預覽。\n" +
-      "• 所有檔案解析與搜尋均於您的瀏覽器本機記憶體執行，不會將任何文件內容傳送至遠端伺服器。\n" +
-      "• 本版本專注於高速全文檢索與多主題文字預覽。\n\n" +
+      "• 所有檔案解析與搜尋均於您的瀏覽器本機記憶體執行，不會將任何文件內容傳送至遠端伺服器；第一次載入 .dat 後會自動透過 IndexedDB 記憶於瀏覽器本機快取，下次重開自動還原（亦可隨時清除）。\n" +
+      "• 若透過 GitHub Pages 線上網址開啟，載入網頁時仍需網路連線；若將此單一 EasySeeker.html 檔案下載儲存於本機（或開啟桌機安裝版隨附副本），即可完全免網路離線使用。\n" +
+      "• 支援手機與觸控裝置：搜尋欄自動縮放換行、拖曳中間分隔條可自由調整清單與預覽高度（雙擊快速切換比例）、支援歷史搜尋下拉清單與跨平台字型切換（Chrome/Edge 桌機版可選載入本機系統字型）。\n\n" +
       "【版本更新歷程】\n" +
       "----------------------------------------------------------------------------------\n" +
-      "● v2.9.119 (2026-12-15) - 同步桌面版最新單列精簡工具列配置：字型／底色整合為「｜字型：」浮動設定面板，預覽「▲ 上」「▼ 下」「▲ 前段」「▼ 後段」統一採藍底白字與藍色粗體計數，新增「上下/左右」雙向分割切換、底部精簡狀態列與 Ctrl + ↑/↓ 快捷縮放。\n" +
+      "● v2.9.119 (2026-12-16) - 強化 Web 版體驗：修正最近搜尋紀錄下拉清單遭裁切並新增清除紀錄、新增 IndexedDB 自動記憶上次載入之 .dat 索引檔、最佳化手機版面與觸控 Pointer Events 分隔條拖曳／雙擊切換、強化跨平台字型映射與隨選繁中 Webfont（楷書／明體）、修正手機字型快選支援再次點擊／長按編輯，並於 Chrome／Edge 桌機版提供載入本機系統字型。\n" +
+      "● v2.9.118 (2026-12-15) - 同步桌面版最新單列精簡工具列配置：字型／底色整合為「｜字型：」浮動設定面板，預覽「▲ 上」「▼ 下」「▲ 前段」「▼ 後段」統一採藍底白字與藍色粗體計數，新增「上下/左右」雙向分割切換、底部精簡狀態列與 Ctrl + ↑/↓ 快捷縮放。\n" +
       "● v2.9.100 (2026-12-14) - 支援偵測分段換行符號 ↵ 與獨立段落邊界，強制保留換行不誤併段落。\n" +
       "● v2.9.99 (2026-12-13) - 支援讀取 DOCIDX03 索引內建縮排與雙欄對偶中繼資料，還原與原檔一致之排版。\n" +
       "● v2.9.98 (2026-12-11) - 改為點選後按需載入預覽，並支援懸掛縮排、雙欄對偶對齊網格與大檔渲染最佳化。\n" +
@@ -2819,7 +3117,10 @@
   // Event Wiring
   // =========================================================
   function wireEvents() {
-    document.addEventListener("click", () => closeAllPopups());
+    document.addEventListener("click", ev => {
+      if (el.listOptsPopover.contains(ev.target) || el.previewOptsPopover.contains(ev.target) || el.keywordDropdown.contains(ev.target)) return;
+      closeAllPopups();
+    });
 
     // Main Tabs
     $("tabBtnSearch").addEventListener("click", () => switchTab("search"));
@@ -2846,6 +3147,15 @@
     const triggerPick = () => el.fileDatInput.click();
     $("btnQuickLoadDat").addEventListener("click", triggerPick);
     $("btnChooseDat").addEventListener("click", triggerPick);
+    if (el.btnClearDatCache) {
+      el.btnClearDatCache.addEventListener("click", async () => {
+        await clearDatFromIdb();
+        showToast("已清除瀏覽器記住的 .dat 快取（下次開啟不會自動載入）");
+        if (state.datFile) {
+          el.lblIndexStatus.textContent = `已載入 ${state.docs.length.toLocaleString()} 份索引文件（已清除瀏覽器持久快取）`;
+        }
+      });
+    }
 
     el.fileDatInput.addEventListener("change", () => {
       if (el.fileDatInput.files && el.fileDatInput.files[0]) {
@@ -2886,34 +3196,34 @@
     el.txtKeyword.addEventListener("keydown", ev => {
       if (ev.key === "Enter") { ev.preventDefault(); el.keywordDropdown.classList.remove("open"); performSearch(); }
     });
+    el.keywordDropdown.addEventListener("click", ev => ev.stopPropagation());
     el.btnKeywordDrop.addEventListener("click", ev => {
       ev.stopPropagation();
       const wasOpen = el.keywordDropdown.classList.contains("open");
       closeAllPopups();
-      if (!wasOpen) {
-        state.showAllHistory = false;
-        renderKeywordDropdown();
-        el.keywordDropdown.classList.add("open");
-      }
+      if (!wasOpen) openKeywordDropdown();
     });
 
-    // Keyword box resize grip
-    el.keywordGrip.addEventListener("mousedown", ev => {
+    // Keyword box resize grip (Pointer Events for desktop & touch)
+    el.keywordGrip.addEventListener("pointerdown", ev => {
       ev.preventDefault();
       const startX = ev.clientX;
       const startW = el.txtKeyword.offsetWidth;
+      if (el.keywordGrip.setPointerCapture) { try { el.keywordGrip.setPointerCapture(ev.pointerId); } catch (e) {} }
       const onMove = me => {
         const nw = Math.max(140, Math.min(900, startW + (me.clientX - startX)));
         state.keywordBoxWidth = nw;
         el.txtKeyword.style.width = nw + "px";
       };
       const onUp = () => {
-        document.removeEventListener("mousemove", onMove);
-        document.removeEventListener("mouseup", onUp);
+        document.removeEventListener("pointermove", onMove);
+        document.removeEventListener("pointerup", onUp);
+        document.removeEventListener("pointercancel", onUp);
         saveSettings();
       };
-      document.addEventListener("mousemove", onMove);
-      document.addEventListener("mouseup", onUp);
+      document.addEventListener("pointermove", onMove);
+      document.addEventListener("pointerup", onUp);
+      document.addEventListener("pointercancel", onUp);
     });
     el.keywordGrip.addEventListener("dblclick", () => {
       state.keywordBoxWidth = 410;
@@ -2933,20 +3243,32 @@
     el.listOptsPopover.addEventListener("click", ev => ev.stopPropagation());
     el.previewOptsPopover.addEventListener("click", ev => ev.stopPropagation());
 
+    if (typeof window.queryLocalFonts === "function") {
+      if (el.btnLoadLocalFontsList) {
+        el.btnLoadLocalFontsList.style.display = "inline-flex";
+        el.btnLoadLocalFontsList.addEventListener("click", loadLocalSystemFonts);
+      }
+      if (el.btnLoadLocalFontsPreview) {
+        el.btnLoadLocalFontsPreview.style.display = "inline-flex";
+        el.btnLoadLocalFontsPreview.addEventListener("click", loadLocalSystemFonts);
+      }
+    }
+
     // Hover tracking for Ctrl + Up/Down zoom fallback
     el.resultsWrap.addEventListener("mouseenter", () => { state.lastHoverPane = "list"; });
     el.splitBottom.addEventListener("mouseenter", () => { state.lastHoverPane = "preview"; });
 
-    // Dual-Orientation Splitter (Top-Bottom / Side-by-Side)
+    // Dual-Orientation Splitter (Top-Bottom / Side-by-Side) with Pointer Events for mouse & touch
     applySplitLayout();
     el.btnToggleLayout.addEventListener("click", () => {
       state.isSideBySide = !state.isSideBySide;
       applySplitLayout();
       saveSettings();
     });
-    el.splitDivider.addEventListener("mousedown", ev => {
+    el.splitDivider.addEventListener("pointerdown", ev => {
       ev.preventDefault();
       el.splitDivider.classList.add("dragging");
+      if (el.splitDivider.setPointerCapture) { try { el.splitDivider.setPointerCapture(ev.pointerId); } catch (e) {} }
       const rect = el.splitContainer.getBoundingClientRect();
       const onMove = me => {
         if (state.isSideBySide) {
@@ -2954,19 +3276,30 @@
           state.splitSideRatio = ratio;
           el.splitTop.style.width = (ratio * 100).toFixed(2) + "%";
         } else {
-          const ratio = Math.max(0.18, Math.min(0.75, (me.clientY - rect.top) / rect.height));
+          const ratio = Math.max(0.12, Math.min(0.82, (me.clientY - rect.top) / rect.height));
           state.splitTopRatio = ratio;
           el.splitTop.style.height = (ratio * 100).toFixed(2) + "%";
         }
       };
       const onUp = () => {
         el.splitDivider.classList.remove("dragging");
-        document.removeEventListener("mousemove", onMove);
-        document.removeEventListener("mouseup", onUp);
+        document.removeEventListener("pointermove", onMove);
+        document.removeEventListener("pointerup", onUp);
+        document.removeEventListener("pointercancel", onUp);
         saveSettings();
       };
-      document.addEventListener("mousemove", onMove);
-      document.addEventListener("mouseup", onUp);
+      document.addEventListener("pointermove", onMove);
+      document.addEventListener("pointerup", onUp);
+      document.addEventListener("pointercancel", onUp);
+    });
+    el.splitDivider.addEventListener("dblclick", () => {
+      if (state.isSideBySide) {
+        state.splitSideRatio = Math.abs(state.splitSideRatio - 0.42) < 0.05 ? 0.28 : 0.42;
+      } else {
+        state.splitTopRatio = Math.abs(state.splitTopRatio - 0.24) < 0.05 ? 0.42 : 0.24;
+      }
+      applySplitLayout();
+      saveSettings();
     });
 
     // List Font & Zoom
@@ -3220,6 +3553,7 @@
   populateVersionHistory();
   wireEvents();
   initEmptyState();
+  restoreCachedDatFromIdb();
 })();
 </script>
 </body>
