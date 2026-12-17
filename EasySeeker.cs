@@ -5930,16 +5930,8 @@ namespace DocSearchSystem
             {
                 if (hasDoc)
                 {
-                    int segSpan = Math.Max(1, _windowedHalfLines * 2);
-                    int totalSegs = Math.Max(1, (_windowedTotalLines + segSpan - 1) / segSpan);
-                    int curSeg;
-                    if (_windowedStartLine <= 0) curSeg = 1;
-                    else if (_windowedEndLine >= _windowedTotalLines - 1) curSeg = totalSegs;
-                    else
-                    {
-                        int midLine = (_windowedStartLine + _windowedEndLine) / 2;
-                        curSeg = Math.Max(1, Math.Min(totalSegs, (midLine / segSpan) + 1));
-                    }
+                    int curSeg, totalSegs;
+                    ComputeWindowPageIndicator(_windowedStartLine, _windowedEndLine, _windowedTotalLines, _windowedHalfLines, out curSeg, out totalSegs);
                     _lblWindowPageInfo.Text = string.Format("{0}/{1}", curSeg, totalSegs);
                     _lblWindowPageInfo.Visible = true;
                 }
@@ -5949,6 +5941,28 @@ namespace DocSearchSystem
                     _lblWindowPageInfo.Visible = false;
                 }
             }
+        }
+
+        // 依實際翻頁步長（_windowedHalfLines）與 2 倍滑動視窗計算總段數與目前段數，確保前段／後段每次按壓皆單調遞增／遞減不重複 / Compute total & current page index from actual step size (_windowedHalfLines) and 2N sliding window so prev/next clicks strictly step by 1 without duplicates
+        private static void ComputeWindowPageIndicator(int startLine, int endLine, int totalLines, int halfLines, out int curSeg, out int totalSegs)
+        {
+            int step = Math.Max(1, halfLines);
+            int winSpan = step * 2;
+            int maxLine = Math.Max(0, totalLines - 1);
+            if (maxLine <= winSpan)
+            {
+                totalSegs = 1;
+                curSeg = 1;
+                return;
+            }
+            int maxStart = maxLine - winSpan;
+            totalSegs = 1 + (maxStart + step - 1) / step;
+            if (startLine <= 0)
+                curSeg = 1;
+            else if (endLine >= maxLine)
+                curSeg = totalSegs;
+            else
+                curSeg = Math.Max(2, Math.Min(totalSegs - 1, ((startLine + step - 1) / step) + 1));
         }
 
         private void ToggleSearchPreviewLayout()
@@ -6956,7 +6970,24 @@ namespace DocSearchSystem
             return sliced;
         }
 
-        // 翻頁式切換前段／後段（每次移動 250 行，視窗維持約 500 行，即使該區段無關鍵字亦可順暢翻動） / Page-flip style prev/next 250-line window navigation
+        // 依邏輯換行（\n）索引計算在 RichTextBox 純文字中的字元起始位置，供自動換行後換算精確視覺行號 / Convert logical paragraph index (\n) to char offset in RichTextBox.Text for accurate wrapped visual-line scrolling
+        private static int GetCharIndexOfLogicalLine(string text, int logicalLineIdx)
+        {
+            if (string.IsNullOrEmpty(text) || logicalLineIdx <= 0) return 0;
+            int line = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '\n')
+                {
+                    line++;
+                    if (line == logicalLineIdx)
+                        return (i + 1 < text.Length) ? (i + 1) : text.Length;
+                }
+            }
+            return text.Length;
+        }
+
+        // 翻頁式切換前段／後段（每次滑動 _windowedHalfLines 行、維持 2 倍視窗顯示上段後段與下段前段，並依自動換行後視覺行號精準對齊接縫） / Sliding 2N prev/next paging stepping by _windowedHalfLines with wrapped visual-line seam alignment
         private void PagePreviewWindow(int direction)
         {
             if (_windowedFullSegments == null || _windowedTotalLines <= 0 || _rtbPreview == null || _rtbPreview.IsDisposed) return;
@@ -6965,17 +6996,19 @@ namespace DocSearchSystem
             int oldEnd = _windowedEndLine;
             int newStart = oldStart;
             int newEnd = oldEnd;
+            int step = Math.Max(1, _windowedHalfLines);
+            int winSpan = step * 2;
             if (direction < 0)
             {
                 if (oldStart <= 0) { UpdatePreviewNavButtonsState(); return; }
-                newStart = Math.Max(0, oldStart - _windowedHalfLines);
-                newEnd = Math.Min(maxLine, newStart + _windowedHalfLines * 2);
+                newStart = Math.Max(0, oldStart - step);
+                newEnd = Math.Min(maxLine, newStart + winSpan);
             }
             else if (direction > 0)
             {
                 if (oldEnd >= maxLine) { UpdatePreviewNavButtonsState(); return; }
-                newEnd = Math.Min(maxLine, oldEnd + _windowedHalfLines);
-                newStart = Math.Max(0, newEnd - _windowedHalfLines * 2);
+                newEnd = Math.Min(maxLine, oldEnd + step);
+                newStart = Math.Max(0, newEnd - winSpan);
             }
             else return;
 
@@ -6988,14 +7021,49 @@ namespace DocSearchSystem
             RenderSegmentsWithRtf(sliced, _windowedFontSize, false, 0);
             if (_rtbPreview.IsHandleCreated)
             {
+                bool scrollRedrawLocked = false;
                 try
                 {
+                    SendMessage(_rtbPreview.Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
+                    scrollRedrawLocked = true;
+                    int visualOverlap = 4;
+                    int seamLogicalLine = (direction > 0)
+                        ? Math.Max(0, oldEnd - newStart)
+                        : Math.Max(0, oldStart - newStart);
+                    string rtbTxt = _rtbPreview.Text ?? "";
+                    int seamCharPos = GetCharIndexOfLogicalLine(rtbTxt, seamLogicalLine);
+                    if (seamCharPos > _rtbPreview.TextLength) seamCharPos = _rtbPreview.TextLength;
+                    // 先定位至接縫字元並觸發 EM_SCROLLCARET 強制 RichEdit 完成自動換行版面計算，再以視覺行號精準捲動 / Move caret to seam & EM_SCROLLCARET to force RichEdit word-wrap layout up to seam before computing visual line scroll
+                    _rtbPreview.Select(seamCharPos, 0);
+                    SendMessage(_rtbPreview.Handle, EM_SCROLLCARET, IntPtr.Zero, IntPtr.Zero);
                     int curFirst = (int)SendMessage(_rtbPreview.Handle, EM_GETFIRSTVISIBLELINE, IntPtr.Zero, IntPtr.Zero);
-                    int targetLine = (direction < 0) ? 0 : Math.Max(0, oldEnd - newStart - 4);
-                    int diff = targetLine - curFirst;
+                    int seamVisualLine = _rtbPreview.GetLineFromCharIndex(seamCharPos);
+                    int desiredFirstLine;
+                    if (direction > 0)
+                    {
+                        // 往後段：將原尾端接縫對齊視窗頂端往回 4 個視覺行，緊接新載入內容，絕不因自動換行跳回數十段前 / Forward: align seam 4 visual lines below top so new content follows immediately without jumping back
+                        desiredFirstLine = Math.Max(0, seamVisualLine - visualOverlap);
+                    }
+                    else
+                    {
+                        // 往前段：將原頂端接縫保留在視窗底端約 4 個視覺行處，方便無縫向上續讀前段內容 / Backward: keep old top seam ~4 visual lines above bottom so newly loaded earlier lines appear seamlessly above
+                        int topChar = _rtbPreview.GetCharIndexFromPosition(new Point(2, 2));
+                        int botChar = _rtbPreview.GetCharIndexFromPosition(new Point(2, Math.Max(4, _rtbPreview.ClientSize.Height - 4)));
+                        int visibleVisualLines = Math.Max(4, _rtbPreview.GetLineFromCharIndex(botChar) - _rtbPreview.GetLineFromCharIndex(topChar));
+                        desiredFirstLine = Math.Max(0, seamVisualLine - Math.Max(3, visibleVisualLines - visualOverlap));
+                    }
+                    int diff = desiredFirstLine - curFirst;
                     if (diff != 0) SendMessage(_rtbPreview.Handle, EM_LINESCROLL, IntPtr.Zero, (IntPtr)diff);
                 }
                 catch { }
+                finally
+                {
+                    if (scrollRedrawLocked)
+                    {
+                        try { SendMessage(_rtbPreview.Handle, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero); } catch { }
+                        try { _rtbPreview.Invalidate(); } catch { }
+                    }
+                }
             }
             UpdatePreviewNavButtonsState();
         }
